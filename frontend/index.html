@@ -2,228 +2,150 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>JanVichar</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css" />
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
-    />
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f3f6f7" />
+    <title>JanVichar | Insights Dashboard</title>
+    <link rel="stylesheet" href="dashboard.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js" defer></script>
+    <script src="/site.js" defer></script>
+    <script src="script.js" defer></script>
   </head>
-  <body>
-    <ul>
-      <li class="project-title">
-        JanVichar
-        <div class="theme-switch">
-          <button id="theme-toggle" class="theme-toggle" aria-label="dark">
-            <svg
-              class="sun-icon"
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <circle cx="12" cy="12" r="5"></circle>
-              <line x1="12" y1="1" x2="12" y2="3"></line>
-              <line x1="12" y1="21" x2="12" y2="23"></line>
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-              <line x1="1" y1="12" x2="3" y2="12"></line>
-              <line x1="21" y1="12" x2="23" y2="12"></line>
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-            </svg>
-            <svg
-              class="moon-icon"
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-            </svg>
-          </button>
+  <body data-require-auth>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/" aria-label="JanVichar home">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M7 21V15M13 24V9M19 21V12M25 18V7" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></span>
+      <span>JanVichar</span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="/" data-nav="dashboard">Dashboard</a>
+      <a href="/#sentiment" data-nav="sentiment">Sentiment</a>
+      <a href="/#top-comments" data-nav="comments">Top Comments</a>
+      <a href="/#emotions" data-nav="emotions">Emotions</a>
+      <a href="/pricing.html" data-nav="pricing">Pricing</a>
+    </nav>
+    <div class="header-actions">
+      <a class="account-link" href="/login.html" data-guest>Log in</a>
+      <a class="signup-link" href="/signup.html" data-guest>Sign up</a>
+      <a class="signup-link" href="/profile.html" data-user hidden>Account</a>
+      <button class="account-link plain-button" type="button" data-logout hidden>Log out</button>
+      <button id="theme-toggle" class="theme-button" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 14.4A8.4 8.4 0 0 1 9.6 4a8.5 8.5 0 1 0 10.4 10.4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+    <main class="dashboard">
+      <section id="dashboard-intro" class="intro">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Insights workspace</div>
+        <h1>Sentiment dashboard</h1>
+        <p>Explore the sentiment and emotions behind YouTube and Reddit conversations.</p>
+      </section>
+
+      <section class="panel analyze-panel" aria-labelledby="analyze-title">
+        <div class="panel-heading">
+          <div>
+            <div class="section-kicker">New analysis</div>
+            <h2 id="analyze-title">Analyze a conversation</h2>
+          </div>
         </div>
-      </li>
-      <li>
-        <a href="#sentiment" class="active"
-          ><i class="fas fa-chart-bar"></i> Sentiment Analysis</a
-        >
-      </li>
-      <li>
-        <a href="#emotions"><i class="fas fa-heart"></i>Emotion Breakdown</a>
-      </li>
-      <li>
-        <a href="pricing.html"><i class="fas fa-tags"></i> Pricing</a>
-      </li>
-      <li class="auth-buttons">
-        <a href="login.html" class="login-btn"
-          ><i class="fas fa-sign-in-alt"></i> Login</a
-        >
-        <a href="signup.html" class="signup-btn"
-          ><i class="fas fa-user-plus"></i> Sign Up</a
-        >
-      </li>
-      <li class="settings">
-        <a href="profile.html"><i class="fas fa-cog"></i> Settings</a>
-      </li>
-    </ul>
+        <form id="analysis-form" class="analysis-form">
+          <div class="field platform-field">
+            <label for="platform">Platform</label>
+            <select id="platform" class="platform-select">
+              <option value="youtube">YouTube</option>
+              <option value="reddit">Reddit</option>
+            </select>
+          </div>
+          <div class="field url-field">
+            <label for="input">Video or post URL</label>
+            <input id="input" class="url-input" type="url" placeholder="https://www.youtube.com/watch?v=..." required />
+          </div>
+          <div class="field mode-field">
+            <label for="analysis-mode">Comment selection</label>
+            <select id="analysis-mode">
+              <option value="random">Random sample (up to 200)</option>
+              <option value="all">All available comments</option>
+            </select>
+          </div>
+          <button class="analyze-button" type="submit">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m16 16 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            Analyze
+          </button>
+        </form>
+        <p id="mode-hint" class="field-hint">Random mode samples up to 200 comments across the available timeline. YouTube includes top-level comments only.</p>
+      </section>
 
-    <main class="content">
-      <h1>JanVichar Insights Hub</h1>
-      <p>AI-powered sentiment analysis dashboard for social media insights</p>
-
-      <div id="sentiment" class="card">
-        <div class="card-item sentiment-overview">
-          <h3>Sentiment Overview <span>Last 24 hours</span></h3>
-
-          <!-- Comment Analysis Form -->
-          <div class="comment-analysis-section">
-            <h2>Analyze Comments</h2>
-            <div class="form-group">
-              <label for="platform">Select Platform:</label>
-              <select id="platform" class="platform-select">
-                <option value="youtube">YouTube</option>
-                <option value="reddit">Reddit</option>
+      <div class="visual-grid">
+        <section id="sentiment" class="panel trend-panel" aria-labelledby="chart-title">
+          <div class="panel-heading">
+            <div>
+              <div class="section-kicker">Sentiment</div>
+              <h2 id="chart-title">Sentiment trends</h2>
+            </div>
+            <button class="refresh-btn" type="button" onclick="initializeCharts()" aria-label="Refresh trends" title="Refresh trends">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 8a8.5 8.5 0 0 0-14-2L3 9m0-5v5h5M4 16a8.5 8.5 0 0 0 14 2l3-3m0 5v-5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <form id="trend-controls" class="trend-controls">
+            <div class="field">
+              <label for="trend-range">Time range</label>
+              <select id="trend-range">
+                <option value="all">Since upload</option>
+                <option value="24h">Last 24 hours</option>
+                <option value="7d">Last 7 days</option>
+                <option value="30d">Last 30 days</option>
+                <option value="custom">Custom range</option>
               </select>
             </div>
-
-            <div class="form-group">
-              <label for="input">Enter URL:</label>
-              <input
-                type="text"
-                id="input"
-                class="url-input"
-                placeholder="Enter video or post URL"
-              />
+            <div class="field">
+              <label for="trend-interval">Group by</label>
+              <select id="trend-interval">
+                <option value="auto">Automatic</option>
+                <option value="hour">Hour</option>
+                <option value="day">Day</option>
+                <option value="week">Week</option>
+                <option value="month">Month</option>
+              </select>
             </div>
-
-            <button class="analyze-button" onclick="analyzeComments()">
-              <i class="fas fa-chart-bar"></i> Analyze
-            </button>
-
-            <!-- Result display -->
-            <div id="results" class="analysis-results"></div>
-          </div>
-
-          <div class="chart-container">
-            <div class="chart-header">
-              <h3 id="chart-title">Sentiment Trends <span class="live-badge">Live</span></h3>
-              <div class="chart-actions">
-                <button class="refresh-btn" onclick="initializeCharts()">
-                  <i class="fas fa-sync-alt"></i>
-                </button>
-              </div>
+            <div class="field">
+              <label for="trend-sentiment">Sentiment</label>
+              <select id="trend-sentiment">
+                <option value="positive">Positive</option>
+                <option value="neutral">Neutral</option>
+                <option value="negative">Negative</option>
+              </select>
             </div>
-            <div class="chart-wrapper">
-              <canvas id="redditChart"></canvas>
+            <div id="custom-range" class="custom-range" hidden>
+              <div class="field"><label for="trend-start">From</label><input id="trend-start" type="datetime-local" step="1" /></div>
+              <div class="field"><label for="trend-end">To</label><input id="trend-end" type="datetime-local" step="1" /></div>
+              <button type="submit" class="apply-range">Apply range</button>
             </div>
-          </div>
-        </div>
-      </div>
-          <!-- Latest Comments Section -->
-          <div class="latest-comments-section">
-            <h3>
-              <i class="fas fa-comment-alt"></i>
-              Top Comments
-            </h3>
-            <div class="comments-list">
-              <!-- Comments will be dynamically inserted here -->
-            </div>
-          </div>
-        </div>
-      </div>
+          </form>
+          <p id="trend-status" class="panel-description" role="status">Loading trends…</p>
+          <div id="trend-fallback"></div>
+          <div class="chart-wrapper"><canvas id="redditChart" role="img" aria-label="Sentiment share over comment publication time"></canvas></div>
+        </section>
 
-      <div class="analytics-grid">
-        <!-- Emotion Breakdown Card -->
-        <div id="emotions" class="analytics-card">
-          <h3>Emotion Breakdown</h3>
+        <section id="emotions" class="panel emotion-panel" aria-labelledby="emotion-title">
+          <div class="section-kicker">Emotions</div>
+          <h2 id="emotion-title">Emotion breakdown</h2>
+          <p class="panel-description">Distribution of the selected analysis</p>
           <div class="emotion-content">
-            <div class="chart-container" style="height: 300px">
-              <canvas id="emotionPieChart"></canvas>
-            </div>
-            <div class="emotion-list">
-              <div class="emotion-item">
-                <div class="emotion-info">
-                  <span>Joy</span>
-                  <span class="emotion-value">35%</span>
-                </div>
-                <div class="progress-bar">
-                  <div
-                    class="progress"
-                    style="width: 35%; background-color: #22c55e"
-                  ></div>
-                </div>
-              </div>
-              <div class="emotion-item">
-                <div class="emotion-info">
-                  <span>Sadness</span>
-                  <span class="emotion-value">25%</span>
-                </div>
-                <div class="progress-bar">
-                  <div
-                    class="progress"
-                    style="width: 25%; background-color: #3b82f6"
-                  ></div>
-                </div>
-              </div>
-              <div class="emotion-item">
-                <div class="emotion-info">
-                  <span>Anger</span>
-                  <span class="emotion-value">15%</span>
-                </div>
-                <div class="progress-bar">
-                  <div
-                    class="progress"
-                    style="width: 15%; background-color: #ef4444"
-                  ></div>
-                </div>
-              </div>
-              <div class="emotion-item">
-                <div class="emotion-info">
-                  <span>Fear</span>
-                  <span class="emotion-value">10%</span>
-                </div>
-                <div class="progress-bar">
-                  <div
-                    class="progress"
-                    style="width: 10%; background-color: #8b5cf6"
-                  ></div>
-                </div>
-              </div>
-              <div class="emotion-item">
-                <div class="emotion-info">
-                  <span>Surprise</span>
-                  <span class="emotion-value">15%</span>
-                </div>
-                <div class="progress-bar">
-                  <div
-                    class="progress"
-                    style="width: 15%; background-color: #f59e0b"
-                  ></div>
-                </div>
-              </div>
-            </div>
+            <div class="emotion-chart-wrap"><canvas id="emotionPieChart" role="img" aria-label="Emotion distribution"></canvas></div>
+            <div class="emotion-list"></div>
           </div>
-        </div>
+        </section>
       </div>
-    </main>
 
-    <script src="script.js"></script>
-    <script src="navigation.js"></script>
+      <section id="results" class="panel analysis-results" aria-live="polite"></section>
+
+      <section id="top-comments" class="panel latest-comments-section" aria-labelledby="comments-title">
+        <div class="section-kicker">Conversation</div>
+        <h2 id="comments-title">Top comments</h2>
+        <p class="panel-description">Recent analyzed comments</p>
+        <div class="comments-list"></div>
+      </section>
+    </main>
   </body>
 </html>

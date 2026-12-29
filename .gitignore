@@ -1,0 +1,11 @@
+data/
+.venv/
+.test-deps/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.db

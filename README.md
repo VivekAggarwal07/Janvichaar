@@ -48,28 +48,43 @@ def analyze_sentiment(text):
     return labels[scores.argmax()], float(scores.max())
 ```
 
-## 🔧 Installation & Usage
+## Installation and usage
 
-1. Clone the repository
+Run these commands from the project directory containing `backend` and `frontend`.
 
-```
-git clone https://github.com/VivekAggarwal07/JanVichaar.git
-cd JanVichaar
-```
-2. Install Dependencies
-
-```
-pip install -r requirements.txt
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m uvicorn backend.app:app --reload
 ```
 
-3. Run FastAPI Server
+Open http://localhost:8000 in your browser. The API serves the dashboard and its endpoints from the same address.
 
-```
-uvicorn backend.app:app --reload
-```
+Configure the following values in a `.env` file in the project directory before analyzing comments.
 
-4. Access the Frontend
-Open ```index.html``` in your browser or serve it using a static file server.
+- `YOUTUBE_API_KEY` for YouTube
+- `REDDIT_CLIENT_ID`, `REDDIT_SECRET`, and `REDDIT_USER_AGENT` for Reddit
+
+The first analysis downloads the sentiment and emotion models from Hugging Face and can take some time. An internet connection is needed for the model downloads and social platform APIs. Select a platform and enter a YouTube video URL or Reddit post URL. The dashboard shows analyzed comments, the emotion breakdown, and a sentiment trend from the video's publication time to the analysis time. Choose a time range, grouping interval, and sentiment category in the trend controls. Custom times use your local timezone. Grouping boundaries use UTC.
+
+Choose Random sample to analyze up to 200 comments sampled across the available timeline, or All available comments to analyze every comment returned by the platform. YouTube includes top-level comments only. Reddit includes available replies. Trend points reflect the comments analyzed. Empty periods have no observations. Paging through large videos can take time and consume YouTube API quota. History is stored in memory and resets when the server restarts.
+
+### Accounts and pricing
+
+Create an account at http://localhost:8000/signup.html, then log in to access the dashboard. Passwords require at least 12 characters. Accounts and sessions are stored in `data/accounts.sqlite3`. Set `JANVICHAR_DB` to use a different database path. Analysis results are isolated by account and remain in server memory until restart.
+
+For a local demo account, run `python -m backend.seed_demo` from the project directory. Log in with `demo@example.com` and `JanVicharDemo2026!`. The command leaves an existing account with that email unchanged. Do not seed this public credential on a shared or production deployment.
+
+Pricing selections save a preference only. Billing, payment collection, and planned paid features are not implemented. For HTTPS deployments, set `COOKIE_SECURE=1` and configure a persistent, private database location. Use HTTPS and a production rate limiter before exposing the app publicly.
+
+Run the automated checks with `python -m unittest discover -s tests -v` and `node --check frontend/script.js`. The tests use simulated API responses and model predictions.
+
+### Render deployment
+
+The included `render.yaml` defines a free web service. Connect the repository in Render Blueprints and select the deployment branch. Add `YOUTUBE_API_KEY`, `REDDIT_CLIENT_ID`, `REDDIT_SECRET`, and `REDDIT_USER_AGENT` as secret environment variables in Render to enable platform fetching. Never commit the local `.env` or account database.
+
+The free service uses temporary SQLite storage. Accounts and sessions are lost when the instance restarts, spins down, or redeploys. For persistent accounts, use a paid service with a disk and set `JANVICHAR_DB` to a path on that disk. Transformer inference can exceed free-instance memory. Choose a larger instance if the service runs out of memory. Models download on first analysis.
 
 ## Project Structure
 ```
