@@ -9,13 +9,24 @@ from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from .trends import build_trend
-from .auth import router as auth_router, current_user, check_origin
+from .auth import router as auth_router, current_user, check_origin, COOKIE, DEMO_EMAIL, token_hash
+from .seed_demo import ensure_demo
 
 app = FastAPI()
 logger = logging.getLogger(__name__)
 app.include_router(auth_router)
 
-def authenticated_write(request: Request, user=Depends(current_user)):
+@app.on_event("startup")
+def initialize_demo():
+    ensure_demo()
+
+def analysis_user(request: Request, user=Depends(current_user)):
+    if user.get("email") == DEMO_EMAIL:
+        # Public demo visitors must not see each other's analyses.
+        return {**user, "id": "demo:" + token_hash(request.cookies[COOKIE])}
+    return user
+
+def authenticated_write(request: Request, user=Depends(analysis_user)):
     check_origin(request)
     return user
 
@@ -123,12 +134,12 @@ def filter_comments(request: FilterRequest, user=Depends(authenticated_write)):
             "comments": matches[:max(0, request.limit if request.limit is not None else 20)]}
 
 @app.get("/analysis-history")
-def get_analysis_history(limit: int = 5, user=Depends(current_user)):
+def get_analysis_history(limit: int = 5, user=Depends(analysis_user)):
     entries = [entry for entry, owner in zip(analysis_history, analysis_owners) if owner == user["id"]]
     return {"history": entries[-min(limit, 100):][::-1] if limit > 0 else []}
 
 @app.get("/platform-stats")
-def get_platform_stats(user=Depends(current_user)):
+def get_platform_stats(user=Depends(analysis_user)):
     stats = {platform: Counter() for platform in ("reddit", "youtube")}
     for entry, owner in zip(analysis_history, analysis_owners):
         if owner != user["id"]:
@@ -149,7 +160,7 @@ def get_platform_stats(user=Depends(current_user)):
 @app.get("/sentiment-trends")
 def get_sentiment_trends(platform: str = "youtube", analysis_id: Optional[int] = None,
                          start: Optional[str] = None, end: Optional[str] = None,
-                         interval: str = "auto", user=Depends(current_user)):
+                         interval: str = "auto", user=Depends(analysis_user)):
     if platform.lower() not in ("youtube", "reddit"):
         raise HTTPException(400, "Unsupported platform")
     if analysis_id is None:
@@ -169,7 +180,7 @@ def get_sentiment_trends(platform: str = "youtube", analysis_id: Optional[int] =
         raise HTTPException(400, str(exc))
 
 @app.get("/latest-analysis")
-def get_latest_analysis(platform: str, user=Depends(current_user)):
+def get_latest_analysis(platform: str, user=Depends(analysis_user)):
     for (_, response), owner in reversed(list(zip(analysis_results, analysis_owners))):
         if owner == user["id"] and response["platform"].lower() == platform.lower():
             return {"analysis": response}
@@ -178,7 +189,7 @@ def get_latest_analysis(platform: str, user=Depends(current_user)):
 
 @app.get("/top-comments")
 @app.get("/latest-comments")
-def get_comments(platform: Optional[str] = None, user=Depends(current_user)):
+def get_comments(platform: Optional[str] = None, user=Depends(analysis_user)):
     comments = []
     for (_, response), owner in reversed(list(zip(analysis_results, analysis_owners))):
         if owner != user["id"]:

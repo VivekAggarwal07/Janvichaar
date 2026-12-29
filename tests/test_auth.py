@@ -47,5 +47,16 @@ class AuthTests(unittest.TestCase):
                                     json={"name": "Test", "email": "test@example.com", "password": "long test password"})
         self.assertEqual(response.status_code, 403)
 
+    def test_public_demo_login(self):
+        with TestClient(app) as client:
+            credentials = {"email": "demo@example.com", "password": "JanVicharDemo2026!"}
+            self.assertEqual(client.post("/auth/login", json=credentials).status_code, 200)
+            self.assertEqual(client.get("/auth/me").json()["email"], credentials["email"])
+            self.assertEqual(client.post("/auth/profile", json={"name": "Changed"}).status_code, 403)
+            self.assertEqual(client.post("/auth/plan", json={"plan": "pro"}).status_code, 403)
+            self.assertEqual(client.post("/auth/password", json={"current_password": credentials["password"],
+                                                               "new_password": "another long password"}).status_code, 403)
+            self.assertEqual(client.post("/auth/signup", json={**credentials, "name": "Other"}).status_code, 409)
+
 if __name__ == "__main__":
     unittest.main()

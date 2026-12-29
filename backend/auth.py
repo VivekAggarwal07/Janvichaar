@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 router = APIRouter(prefix="/auth")
 COOKIE = "janvichar_session"
+DEMO_EMAIL = "demo@example.com"
 ITERATIONS = 600_000
 attempts = defaultdict(deque)
 attempt_lock = Lock()
@@ -135,6 +136,8 @@ def signup(data: Signup, request: Request, response: Response):
     check_origin(request)
     limit_attempts(request)
     name, email = data.name.strip(), data.email.strip().lower()
+    if email == DEMO_EMAIL:
+        raise HTTPException(409, "This email is reserved for the demo account")
     if not 1 <= len(name) <= 100 or len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         raise HTTPException(400, "Enter a valid name and email address")
     validate_password(data.password)
@@ -185,6 +188,8 @@ def logout(request: Request, response: Response):
 @router.post("/plan")
 def set_plan(data: Plan, request: Request, user=Depends(current_user)):
     check_origin(request)
+    if user["email"] == DEMO_EMAIL:
+        raise HTTPException(403, "Demo account settings cannot be changed")
     if data.plan not in ("free", "starter", "pro", "enterprise") or data.period not in ("monthly", "annual"):
         raise HTTPException(400, "Invalid plan")
     with database() as db:
@@ -194,6 +199,8 @@ def set_plan(data: Plan, request: Request, user=Depends(current_user)):
 @router.post("/profile")
 def update_profile(data: ProfileUpdate, request: Request, user=Depends(current_user)):
     check_origin(request)
+    if user["email"] == DEMO_EMAIL:
+        raise HTTPException(403, "Demo account settings cannot be changed")
     name = data.name.strip()
     if not 1 <= len(name) <= 100:
         raise HTTPException(400, "Name must contain 1 to 100 characters")
@@ -204,6 +211,8 @@ def update_profile(data: ProfileUpdate, request: Request, user=Depends(current_u
 @router.post("/password")
 def update_password(data: PasswordUpdate, request: Request, user=Depends(current_user)):
     check_origin(request)
+    if user["email"] == DEMO_EMAIL:
+        raise HTTPException(403, "Demo account settings cannot be changed")
     validate_password(data.new_password)
     if len(data.current_password) > 128:
         raise HTTPException(400, "Invalid current password")

@@ -35,8 +35,6 @@ const JanAuth = (() => {
 })();
 
 document.addEventListener("DOMContentLoaded", async () => {
-  const demo = document.querySelector(".demo-login");
-  if (demo && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)) demo.hidden = false;
   const root = document.documentElement;
   const toggle = document.getElementById("theme-toggle");
   function setTheme(dark) {
