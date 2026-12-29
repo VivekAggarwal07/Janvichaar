@@ -1,342 +1,195 @@
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+import logging
+from threading import Lock
+from typing import Optional, Literal
+
+from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from collections import Counter
-from typing import Optional, Dict, List
-import logging
-from datetime import datetime
-import random
-import os
+from .trends import build_trend
+from .auth import router as auth_router, current_user, check_origin
 
 app = FastAPI()
-
-# ✅ Mount the frontend directory
-app.mount("/", StaticFiles(directory="frontend", html=True), name="static")
-
-
-# Configure logging
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+app.include_router(auth_router)
 
-sentiment_map = {
-    "POSITIVE": "positive",
-    "NEGATIVE": "negative",
-    "NEUTRAL": "neutral"
-}
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+def authenticated_write(request: Request, user=Depends(current_user)):
+    check_origin(request)
+    return user
 
 class AnalyzeRequest(BaseModel):
     platform: str
     input: str
+    mode: Literal["random", "all"] = "random"
 
 class FilterRequest(BaseModel):
     keyword: str
     filter_type: str
     limit: Optional[int] = 20
+    analysis_id: Optional[int] = None
 
-class PlatformStatsRequest(BaseModel):
-    platform: str
-
+# In-memory history is scoped to this server process.
 analysis_history = []
+analysis_results = []
+analysis_owners = []
+analysis_lock = Lock()
 
-sentiment_score_map = {
-    "positive": 3,
-    "neutral": 2,
-    "negative": 1
-}
+def normalize_stats(counts, total):
+    return {key: round(value * 100 / total, 1) if total else 0.0
+            for key, value in counts.items()}
 
-@app.exception_handler(HTTPException)
-async def http_exception_handler(request: Request, exc: HTTPException):
-    return JSONResponse(status_code=exc.status_code, content={"error": exc.detail})
-
-@app.exception_handler(Exception)
-async def generic_exception_handler(request: Request, exc: Exception):
-    logger.error(f"Unexpected error: {str(exc)}", exc_info=True)
-    return JSONResponse(status_code=500, content={"error": "An unexpected error occurred"})
-
-@app.post("/analyze")
-async def analyze(request: AnalyzeRequest):
-    platform = request.platform.lower()
-    user_input = request.input.strip()
-
-    logger.info(f"Analyzing {platform} content from: {user_input}")
-
-    try:
-        if platform == "youtube":
-            comments = get_youtube_comments(user_input)
-        elif platform == "reddit":
-            comments = get_reddit_comments(user_input)
-        else:
-            raise HTTPException(status_code=400, detail="Unsupported platform")
-
-        if not comments:
-            raise HTTPException(status_code=404, detail="No comments found")
-
-        results, categorized = analyze_comments(comments)
-
-        app.state.categorized_data = categorized
-        analysis_entry = {
-            "platform": platform,
-            "url": user_input,
-            "timestamp": datetime.utcnow().isoformat(),
-            "stats": {
-                "total_comments": len(comments),
-                "sentiment": Counter(item["sentiment"]["label"].lower() for item in results),
-                "emotion": Counter(item["emotion"]["label"].lower() for item in results)
-            }
-        }
-        analysis_history.append(analysis_entry)
-
-        sentiment_counts = Counter()
-        emotion_counts = Counter()
-        sample_comments = []
-
-        for item in results:
-            sentiment_label = item["sentiment"]["label"].lower()
-            emotion_label = item["emotion"]["label"].lower()
-
-            sentiment_counts[sentiment_label] += 1
-            emotion_counts[emotion_label] += 1
-
-            sample_comments.append({
-                "text": item["text"],
-                "sentiment": {
-                    "label": sentiment_label,
-                    "score": item["sentiment"]["score"],
-                    "confidence": classify_confidence(item["sentiment"]["score"])
-                },
-                "emotion": {
-                    "label": emotion_label,
-                    "score": item["emotion"]["score"],
-                    "confidence": classify_confidence(item["emotion"]["score"])
-                }
-            })
-
-        return {
-            "platform": platform.capitalize(),
-            "url": user_input,
-            "comments_analyzed": len(comments),
-            "sentiment_stats": normalize_stats(dict(sentiment_counts), len(comments)),
-            "emotion_stats": normalize_stats(dict(emotion_counts), len(comments)),
-            "sample_comments": sample_comments[:10],
-            "analysis_id": len(analysis_history) - 1,
-            "timestamp": analysis_entry["timestamp"]
-        }
-
-    except Exception as e:
-        logger.error(f"Analysis failed: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
-
-@app.post("/filter-comments")
-async def filter_comments(request: FilterRequest):
-    keyword = request.keyword.lower()
-    filter_type = request.filter_type.lower()
-    limit = request.limit
-
-    if filter_type not in ['sentiment', 'emotion']:
-        raise HTTPException(status_code=400, detail="Invalid filter type")
-
-    if not hasattr(app.state, 'categorized_data'):
-        raise HTTPException(status_code=400, detail="No analysis data available")
-
-    filtered = app.state.categorized_data[filter_type].get(keyword, [])
-
-    return {
-        "keyword": keyword,
-        "type": filter_type,
-        "count": len(filtered),
-        "comments": filtered[:limit]
-    }
-
-@app.get("/analysis-history")
-async def get_analysis_history(limit: int = 5):
-    return {
-        "history": analysis_history[-limit:][::-1]
-    }
-
-@app.get("/platform-stats")
-async def get_platform_stats():
-    platform_stats = {"reddit": Counter(), "youtube": Counter()}
-
-    for entry in analysis_history:
-        platform = entry["platform"]
-        platform_stats[platform]["total_analyses"] += 1
-        platform_stats[platform]["total_comments"] += entry["stats"]["total_comments"]
-
-        for sentiment, count in entry["stats"]["sentiment"].items():
-            platform_stats[platform][f"sentiment_{sentiment}"] += count
-
-        for emotion, count in entry["stats"]["emotion"].items():
-            platform_stats[platform][f"emotion_{emotion}"] += count
-
-    return {
-        "reddit": calculate_percentages(platform_stats["reddit"]),
-        "youtube": calculate_percentages(platform_stats["youtube"])
-    }
-
-@app.get("/latest-comments")
-async def get_latest_comments():
-    try:
-        youtube_comments = get_youtube_comments("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-        reddit_comments = get_reddit_comments("https://www.reddit.com/r/Python/comments/")
-
-        all_comments = []
-
-        for comment in youtube_comments[:5]:
-            sentiment_result = sentiment_pipeline(comment.get("text", ""))[0]
-            sentiment = sentiment_map.get(sentiment_result["label"], "Neutral")
-
-            all_comments.append({
-                "user": comment.get("author", "Anonymous"),
-                "content": comment.get("text", ""),
-                "sentiment": sentiment.lower(),
-                "time": comment.get("publishedAt", "Just now"),
-                "platform": "YouTube"
-            })
-
-        for comment in reddit_comments[:5]:
-            sentiment_result = sentiment_pipeline(comment.get("body", ""))[0]
-            sentiment = sentiment_map.get(sentiment_result["label"], "Neutral")
-
-            all_comments.append({
-                "user": comment.get("author", "Anonymous"),
-                "content": comment.get("body", ""),
-                "sentiment": sentiment.lower(),
-                "time": comment.get("created_utc", "Just now"),
-                "platform": "Reddit"
-            })
-
-        all_comments.sort(key=lambda x: x["time"], reverse=True)
-
-        if not all_comments:
-            all_comments = [{
-                "user": "System",
-                "content": "No comments available at the moment.",
-                "sentiment": "neutral",
-                "time": "Just now",
-                "platform": "System"
-            }]
-
-        return {"comments": all_comments}
-
-    except Exception as e:
-        logger.error(f"Error fetching latest comments: {str(e)}")
-        return {
-            "comments": [{
-                "user": "System",
-                "content": "Unable to fetch comments at the moment.",
-                "sentiment": "neutral",
-                "time": "Just now",
-                "platform": "System"
-            }]
-        }
-
-@app.get("/top-comments")
-async def get_top_comments(platform: Optional[str] = None):
-    try:
-        all_comments = [
-            {
-                "user": "TechEnthusiast",
-                "content": "Amazing product!",
-                "sentiment": "positive",
-                "time": "2 hours ago",
-                "platform": "YouTube"
-            },
-            {
-                "user": "NewUser",
-                "content": "Could be better.",
-                "sentiment": "negative",
-                "time": "3 hours ago",
-                "platform": "Reddit"
-            },
-        ]
-
-        if platform:
-            filtered_comments = [c for c in all_comments if c["platform"].lower() == platform.lower()]
-        else:
-            filtered_comments = all_comments
-
-        return {"comments": filtered_comments}
-
-    except Exception as e:
-        logger.error(f"Error fetching top comments: {str(e)}")
-        return {
-            "comments": [{
-                "user": "System",
-                "content": "Unable to fetch comments.",
-                "sentiment": "neutral",
-                "time": "Just now",
-                "platform": "System"
-            }]
-        }
-
-@app.get("/sentiment-trends")
-async def get_sentiment_trends():
-    try:
-        time_labels = [f"{23 - i}:00" for i in range(24)]
-
-        reddit_trend = [round(60 + random.uniform(-5, 5), 1) for _ in range(24)]
-        youtube_trend = [round(55 + random.uniform(-5, 5), 1) for _ in range(24)]
-
-        emotions = {
-            "joy": round(random.uniform(25, 45), 1),
-            "sadness": round(random.uniform(15, 35), 1),
-            "anger": round(random.uniform(10, 25), 1),
-            "fear": round(random.uniform(5, 20), 1),
-            "surprise": round(random.uniform(10, 25), 1)
-        }
-
-        total = sum(emotions.values())
-        for e in emotions:
-            emotions[e] = round((emotions[e] / total) * 100, 1)
-
-        return {
-            "time_labels": time_labels,
-            "reddit_trend": reddit_trend,
-            "youtube_trend": youtube_trend,
-            "emotions": emotions
-        }
-
-    except Exception as e:
-        logger.error(f"Error generating trends: {str(e)}")
-        raise HTTPException(status_code=500, detail="Trend generation failed")
-
-# Helper functions
-def classify_confidence(score: float) -> str:
-    if score >= 0.8: return "high"
-    elif score >= 0.6: return "medium"
-    elif score >= 0.4: return "low"
+def classify_confidence(score):
+    if score >= 0.8:
+        return "high"
+    if score >= 0.6:
+        return "medium"
+    if score >= 0.4:
+        return "low"
     return "very_low"
 
-def normalize_stats(stats: Dict[str, int], total: int) -> Dict[str, float]:
-    if total == 0: return {k: 0.0 for k in stats}
-    return {k: round((v / total) * 100, 1) for k, v in stats.items()}
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
-def calculate_percentages(stats: Counter) -> Dict[str, float]:
-    result = {}
-    total_comments = stats["total_comments"]
-    if total_comments == 0:
-        return {k: 0.0 for k in stats}
-    for k, v in stats.items():
-        if k.startswith("sentiment_") or k.startswith("emotion_"):
-            result[k] = round((v / total_comments) * 100, 1)
+@app.post("/analyze")
+def analyze(request: AnalyzeRequest, user=Depends(authenticated_write)):
+    platform = request.platform.strip().lower()
+    url = request.input.strip()
+    if platform not in ("youtube", "reddit") or not url:
+        raise HTTPException(400, "Choose YouTube or Reddit and enter a URL")
+    try:
+        if platform == "youtube":
+            from .fetch_youtube import get_youtube_video_data
+            source = get_youtube_video_data(url, max_comments=None if request.mode == "all" else 200)
         else:
-            result[k] = v
-    return result
+            from .fetch_reddit import get_reddit_post_data
+            source = get_reddit_post_data(url, max_comments=None if request.mode == "all" else 200)
+        records = source["comments"]
+        comments = [record["text"] for record in records]
+        if not comments:
+            raise HTTPException(404, "No comments found")
+        from .sentiment_model import analyze_comments
+        results, categorized = analyze_comments(comments)
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except Exception:
+        logger.exception("Analysis failed")
+        raise HTTPException(502, "Unable to fetch or analyze comments. Check API credentials and server logs.")
 
-@app.on_event("startup")
-async def startup_event():
-    logger.info("Sentiment analysis API started")
+    sentiment = Counter(item["sentiment"]["label"].lower() for item in results)
+    emotion = Counter(item["emotion"]["label"].lower() for item in results)
+    timestamp = datetime.now(timezone.utc).isoformat()
+    entry = {"platform": platform, "url": url, "timestamp": timestamp,
+             "stats": {"total_comments": len(results), "sentiment": dict(sentiment), "emotion": dict(emotion)}}
+    samples = []
+    for item in results[:10]:
+        sample = {"text": item["text"]}
+        for kind in ("sentiment", "emotion"):
+            prediction = item[kind]
+            sample[kind] = {"label": prediction["label"].lower(), "score": prediction["score"],
+                            "confidence": classify_confidence(prediction["score"])}
+        samples.append(sample)
+    response = {"platform": platform.capitalize(), "url": url, "comments_analyzed": len(results),
+                "sentiment_stats": normalize_stats(sentiment, len(results)),
+                "emotion_stats": normalize_stats(emotion, len(results)), "sample_comments": samples,
+                "timestamp": timestamp, "uploaded_at": source["uploaded_at"],
+                "comments_seen": source.get("comments_seen", len(records)), "mode": request.mode}
+    categorized["_trend"] = [
+        {"published_at": record["published_at"], "sentiment": result["sentiment"]["label"].lower()}
+        for record, result in zip(records, results)
+    ]
+    with analysis_lock:
+        response["analysis_id"] = len(analysis_history)
+        analysis_history.append(entry)
+        analysis_results.append((categorized, response))
+        analysis_owners.append(user["id"])
+    return response
 
-@app.on_event("shutdown")
-async def shutdown_event():
-    logger.info("Sentiment analysis API stopped")
+@app.post("/filter-comments")
+def filter_comments(request: FilterRequest, user=Depends(authenticated_write)):
+    kind = request.filter_type.lower()
+    if kind not in ("sentiment", "emotion"):
+        raise HTTPException(400, "Invalid filter type")
+    index = request.analysis_id if request.analysis_id is not None else next(
+        (i for i in range(len(analysis_results) - 1, -1, -1) if analysis_owners[i] == user["id"]), -1)
+    if index < 0 or index >= len(analysis_results) or analysis_owners[index] != user["id"]:
+        raise HTTPException(404, "Analysis not found")
+    matches = analysis_results[index][0][kind].get(request.keyword.lower(), [])
+    return {"keyword": request.keyword.lower(), "type": kind, "count": len(matches),
+            "comments": matches[:max(0, request.limit if request.limit is not None else 20)]}
+
+@app.get("/analysis-history")
+def get_analysis_history(limit: int = 5, user=Depends(current_user)):
+    entries = [entry for entry, owner in zip(analysis_history, analysis_owners) if owner == user["id"]]
+    return {"history": entries[-min(limit, 100):][::-1] if limit > 0 else []}
+
+@app.get("/platform-stats")
+def get_platform_stats(user=Depends(current_user)):
+    stats = {platform: Counter() for platform in ("reddit", "youtube")}
+    for entry, owner in zip(analysis_history, analysis_owners):
+        if owner != user["id"]:
+            continue
+        target = stats[entry["platform"]]
+        target["total_analyses"] += 1
+        target["total_comments"] += entry["stats"]["total_comments"]
+        for kind in ("sentiment", "emotion"):
+            for label, count in entry["stats"][kind].items():
+                target[f"{kind}_{label}"] += count
+    for target in stats.values():
+        total = target["total_comments"]
+        for key in list(target):
+            if key.startswith(("sentiment_", "emotion_")) and total:
+                target[key] = round(target[key] * 100 / total, 1)
+    return stats
+
+@app.get("/sentiment-trends")
+def get_sentiment_trends(platform: str = "youtube", analysis_id: Optional[int] = None,
+                         start: Optional[str] = None, end: Optional[str] = None,
+                         interval: str = "auto", user=Depends(current_user)):
+    if platform.lower() not in ("youtube", "reddit"):
+        raise HTTPException(400, "Unsupported platform")
+    if analysis_id is None:
+        analysis_id = next((i for i in range(len(analysis_results) - 1, -1, -1)
+                            if analysis_owners[i] == user["id"] and analysis_results[i][1]["platform"].lower() == platform.lower()), None)
+    if analysis_id is None:
+        return {"buckets": [], "uploaded_at": None, "start": None, "end": None, "interval": interval}
+    if analysis_id < 0 or analysis_id >= len(analysis_results) or analysis_owners[analysis_id] != user["id"]:
+        raise HTTPException(404, "Analysis not found")
+    categorized, response = analysis_results[analysis_id]
+    try:
+        trend = build_trend(categorized["_trend"], response["uploaded_at"], response["timestamp"],
+                            start, end, interval)
+        return {**trend, "analysis_id": analysis_id, "comments_analyzed": response["comments_analyzed"],
+                "comments_seen": response["comments_seen"]}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+@app.get("/latest-analysis")
+def get_latest_analysis(platform: str, user=Depends(current_user)):
+    for (_, response), owner in reversed(list(zip(analysis_results, analysis_owners))):
+        if owner == user["id"] and response["platform"].lower() == platform.lower():
+            return {"analysis": response}
+    return {"analysis": None}
+
+
+@app.get("/top-comments")
+@app.get("/latest-comments")
+def get_comments(platform: Optional[str] = None, user=Depends(current_user)):
+    comments = []
+    for (_, response), owner in reversed(list(zip(analysis_results, analysis_owners))):
+        if owner != user["id"]:
+            continue
+        if platform and response["platform"].lower() != platform.lower():
+            continue
+        for sample in response["sample_comments"]:
+            comments.append({"user": "Anonymous", "content": sample["text"],
+                             "sentiment": sample["sentiment"]["label"],
+                             "time": response["timestamp"], "platform": response["platform"]})
+    return {"comments": comments[:10]}
+
+# Register the catch-all static mount after all API routes.
+app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent / "frontend", html=True), name="static")

@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: janvichar
+    runtime: python
+    plan: free
+    buildCommand: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements.txt
+    startCommand: uvicorn backend.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: JANVICHAR_DB
+        value: /tmp/janvichar/accounts.sqlite3

@@ -1,0 +1,83 @@
+[hidden] { display: none !important; }
+.plain-button { border: 0; background: transparent; }
+.auth-layout {
+  width: min(100%, 520px);
+  margin: 0 auto;
+  padding: clamp(28px, 6vw, 80px) 18px;
+}
+.auth-panel { padding: clamp(24px, 4vw, 38px); }
+.auth-panel h1 { font-size: clamp(30px, 4vw, 38px); margin-top: 6px; }
+.auth-description { color: var(--muted); margin: 8px 0 22px; }
+.stack-form { display: grid; gap: 15px; }
+.stack-form .analyze-button { width: 100%; }
+.check-label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.check-label input { accent-color: var(--primary); width: 17px; height: 17px; }
+.auth-footer { text-align: center; margin-top: 20px; color: var(--muted); font-size: 14px; }
+.auth-footer a { color: var(--primary); font-weight: 700; text-decoration: underline; }
+.form-message { color: var(--primary); font-size: 14px; overflow-wrap: anywhere; }
+.form-message:empty { display: none; }
+#auth-message { color: var(--danger); }
+.auth-panel hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+.auth-panel h2 + .stack-form { margin-top: 14px; }
+.billing-control {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 4px;
+  gap: 4px;
+  margin-bottom: 20px;
+}
+.billing-control button {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 18px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 650;
+}
+.billing-control button.selected { color: var(--primary); background: var(--tint); }
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.plan-card { display: flex; flex-direction: column; gap: 12px; }
+.featured-plan { border-top: 3px solid var(--primary); }
+.plan-price { font-size: clamp(25px, 2.7vw, 36px); font-weight: 750; letter-spacing: -.05em; }
+.plan-price small { font-size: 14px; letter-spacing: 0; color: var(--muted); font-weight: 500; }
+.plan-card p, .plan-card li { color: var(--muted); font-size: 14px; }
+.plan-card ul { padding-left: 19px; margin: 5px 0 12px; display: grid; gap: 8px; }
+.plan-button {
+  margin-top: auto;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-weight: 700;
+}
+.featured-plan .plan-button { background: #086f73; color: #fff; border-color: #086f73; }
+.plan-button:hover { border-color: var(--primary); }
+#plan-message { margin-top: 16px; }
+.site-notice { padding: 10px 20px; color: var(--danger); background: var(--surface); }
+@media (max-width: 1050px) {
+  .pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .pricing-grid { grid-template-columns: 1fr; }
+}
+
+.demo-login {
+  margin-top: 22px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  display: grid;
+  gap: 6px;
+}
+.demo-login h2 { font-size: 16px; }
+.demo-login p { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.demo-login code { color: var(--ink); font-size: 13px; }

@@ -1,196 +1,52 @@
 <!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Login - JanVichar</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="style.css" />
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
-    />
-  </head>
-  <body class="auth-page">
-    <a href="index.html" class="back-button">
-      <i class="fas fa-arrow-left"></i> Back to Home
+<html lang="en"><head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Welcome back | JanVichar</title>
+<link rel="stylesheet" href="/dashboard.css" /><link rel="stylesheet" href="/pages.css" />
+<script src="/site.js" defer></script><script src="/auth.js" defer></script>
+</head><body><header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/" aria-label="JanVichar home">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M7 21V15M13 24V9M19 21V12M25 18V7" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></span>
+      <span>JanVichar</span>
     </a>
-    <div class="auth-container">
-      <div class="auth-card">
-        <div class="auth-header">
-          <h1>JanVichar</h1>
-          <p>Welcome back! Please login to your account.</p>
-        </div>
-        <form class="auth-form" id="login-form">
-          <div
-            id="login-message"
-            class="message-container"
-            style="display: none"
-          ></div>
-
-          <div class="form-group">
-            <label for="email">Email</label>
-            <div class="input-group">
-              <i class="fas fa-envelope"></i>
-              <input
-                type="email"
-                id="email"
-                placeholder="Enter your email"
-                required
-              />
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="password">Password</label>
-            <div class="input-group">
-              <i class="fas fa-lock"></i>
-              <input
-                type="password"
-                id="password"
-                placeholder="Enter your password"
-                required
-              />
-            </div>
-          </div>
-          <div class="form-options">
-            <label class="remember-me">
-              <input type="checkbox" id="remember" />
-              <span>Remember me</span>
-            </label>
-            <a href="#" class="forgot-password">Forgot password?</a>
-          </div>
-          <button type="submit" class="auth-submit" id="login-button">
-            <span>Login</span>
-            <i class="fas fa-spinner fa-spin" style="display: none"></i>
-          </button>
-        </form>
-        <div class="auth-footer">
-          <p>Don't have an account? <a href="signup.html">Sign up</a></p>
-        </div>
-
-        <!-- Demo credentials info -->
-        <div class="demo-credentials">
-          <p>Demo credentials:</p>
-          <code>demo@example.com / password123</code>
-        </div>
-      </div>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="/" data-nav="dashboard">Dashboard</a>
+      <a href="/#sentiment" data-nav="sentiment">Sentiment</a>
+      <a href="/#top-comments" data-nav="comments">Top Comments</a>
+      <a href="/#emotions" data-nav="emotions">Emotions</a>
+      <a href="/pricing.html" data-nav="pricing">Pricing</a>
+    </nav>
+    <div class="header-actions">
+      <a class="account-link" href="/login.html" data-guest>Log in</a>
+      <a class="signup-link" href="/signup.html" data-guest>Sign up</a>
+      <a class="signup-link" href="/profile.html" data-user hidden>Account</a>
+      <button class="account-link plain-button" type="button" data-logout hidden>Log out</button>
+      <button id="theme-toggle" class="theme-button" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 14.4A8.4 8.4 0 0 1 9.6 4a8.5 8.5 0 1 0 10.4 10.4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
     </div>
-
-    <script src="auth.js"></script>
-    <script>
-      document
-        .getElementById("login-form")
-        .addEventListener("submit", function (e) {
-          e.preventDefault();
-
-          // Validate form
-          if (!validateForm(this)) {
-            return;
-          }
-
-          const email = document.getElementById("email").value;
-          const password = document.getElementById("password").value;
-          const loginButton = document.getElementById("login-button");
-          const spinner = loginButton.querySelector(".fa-spinner");
-          const buttonText = loginButton.querySelector("span");
-          const messageContainer = document.getElementById("login-message");
-
-          // Show loading state
-          loginButton.disabled = true;
-          buttonText.style.opacity = "0.5";
-          spinner.style.display = "inline-block";
-
-          // Attempt login
-          AUTH.login(email, password)
-            .then((userData) => {
-              // Success - show success message before redirect
-              showMessage(
-                messageContainer,
-                "Login successful! Redirecting...",
-                "success"
-              );
-
-              // Redirect after a short delay
-              setTimeout(() => {
-                window.location.href = "index.html";
-              }, 1000);
-            })
-            .catch((error) => {
-              // Error - show error message
-              showMessage(messageContainer, error.message, "error");
-
-              // Reset button state
-              loginButton.disabled = false;
-              buttonText.style.opacity = "1";
-              spinner.style.display = "none";
-            });
-        });
-
-      // Helper function to show messages
-      function showMessage(container, message, type) {
-        container.innerHTML = `
-          <div class="auth-message ${type}">
-            <i class="fas fa-${
-              type === "success" ? "check-circle" : "exclamation-circle"
-            }"></i>
-            <span>${message}</span>
-          </div>
-        `;
-        container.style.display = "block";
-      }
-    </script>
-
-    <style>
-      /* Additional styles for this page */
-      .message-container {
-        margin-bottom: 16px;
-      }
-
-      .auth-message {
-        padding: 12px;
-        border-radius: var(--radius);
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-size: 0.9em;
-        animation: fadeIn 0.3s ease forwards;
-      }
-
-      .auth-message.success {
-        background-color: rgba(34, 197, 94, 0.1);
-        color: #22c55e;
-      }
-
-      .auth-message.error {
-        background-color: rgba(239, 68, 68, 0.1);
-        color: var(--destructive);
-      }
-
-      .fa-spinner {
-        margin-left: 8px;
-      }
-
-      .demo-credentials {
-        margin-top: 24px;
-        padding: 12px;
-        background-color: var(--secondary);
-        border-radius: var(--radius);
-        font-size: 0.9em;
-        color: var(--text-secondary);
-        text-align: center;
-      }
-
-      .demo-credentials code {
-        display: block;
-        margin-top: 6px;
-        font-family: monospace;
-        color: var(--primary);
-      }
-    </style>
-  </body>
-</html>
+  </div>
+</header><main class="auth-layout">
+      <section class="panel auth-panel">
+        <div class="section-kicker">Account access</div><h1>Welcome back</h1>
+        <p class="auth-description">Log in to access your analysis workspace.</p>
+        <form id="auth-form" data-mode="login" class="stack-form">
+          
+          <div class="field"><label for="email">Email address</label>
+            <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required /></div>
+          <div class="field"><label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required /></div>
+          
+      <label class="check-label"><input id="remember" type="checkbox" /> Keep me logged in for 30 days</label>
+          <p id="auth-message" class="form-message" role="alert"></p>
+          <button class="analyze-button" type="submit">Log in</button>
+        </form>
+        <p class="auth-footer">New to JanVichar? <a href="/signup.html">Create an account</a></p>
+        <aside hidden class="demo-login" aria-label="Local demo credentials">
+          <h2>Demo account</h2>
+          <p>Email <code>demo@example.com</code></p>
+          <p>Password <code>JanVicharDemo2026!</code></p>
+        </aside>
+      </section>
+    </main></body></html>

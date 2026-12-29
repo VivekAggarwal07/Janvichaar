@@ -1,2117 +1,382 @@
-document.addEventListener("DOMContentLoaded", function () {
-  // Add click handler for JanVichar logo/text
-  const janvicharLogo = document.querySelector(".logo");
-  if (janvicharLogo) {
-    janvicharLogo.style.cursor = "pointer"; // Make it look clickable
-    janvicharLogo.addEventListener("click", function (e) {
-      e.preventDefault();
-      // Redirect to home page
-      window.location.href = "/";
+const apiBase = window.location.protocol === "file:" ? "http://localhost:8000" : "";
+let trendChart = null;
+let emotionChart = null;
+let viewVersion = 0;
+let requestInProgress = false;
 
-      // Update active state of nav links
-      document.querySelectorAll("ul li a").forEach((link) => {
-        link.classList.remove("active");
-      });
-      const homeLink = document.querySelector('a[href="#home"]');
-      if (homeLink) {
-        homeLink.classList.add("active");
-      }
-    });
-  }
+async function apiRequest(path, options) {
+  const response = await fetch(apiBase + path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || data.detail || `Request failed (${response.status})`);
+  return data;
+}
 
-  // Scroll to top of the page
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth",
-  });
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
 
-  const navLinks = document.querySelectorAll("ul li a");
+function titleCase(value) {
+  if (value.toLowerCase() === "youtube") return "YouTube";
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
 
-  navLinks.forEach((link) => {
-    link.addEventListener("click", function (e) {
-      navLinks.forEach((l) => l.classList.remove("active"));
-      this.classList.add("active");
-    });
-  });
-
-  const hash = window.location.hash || "#home";
-  const activeLink = document.querySelector(`a[href="${hash}"]`);
-  if (activeLink) {
-    navLinks.forEach((l) => l.classList.remove("active"));
-    activeLink.classList.add("active");
-  }
-
-  // Load dashboard stats
-  loadDashboardStats();
-
-  // Setup quick analysis
-  setupQuickAnalysis();
-
-  // Load recent searches
-  loadRecentSearches();
-
-  // Start emotion updates simulation
-  simulateEmotionUpdates();
-
-  // Load custom tracking data
-  loadCustomTracking();
-
-  // Update platform cards with hardcoded values
-  const platformCardData = {
-    reddit: {
-      posts: "1,234",
-      comments: "8,567",
-      sentiment: "48%",
-      engagement: "6.8%",
-      trend: "+8%",
-      isPositive: true,
-    },
-    youtube: {
-      posts: "1,313",
-      comments: "7,325",
-      sentiment: "35%",
-      engagement: "7.6%",
-      trend: "+5%",
-      isPositive: true,
-    },
-  };
-
-  // Update Reddit card
-  document.getElementById("redditPosts").textContent =
-    platformCardData.reddit.posts;
-  document.getElementById("redditComments").textContent =
-    platformCardData.reddit.comments;
-  document.getElementById("redditSentiment").textContent =
-    platformCardData.reddit.sentiment;
-  document.getElementById("redditEngagement").textContent =
-    platformCardData.reddit.engagement;
-
-  // Update YouTube card
-  document.getElementById("youtubePosts").textContent =
-    platformCardData.youtube.posts;
-  document.getElementById("youtubeComments").textContent =
-    platformCardData.youtube.comments;
-  document.getElementById("youtubeSentiment").textContent =
-    platformCardData.youtube.sentiment;
-  document.getElementById("youtubeEngagement").textContent =
-    platformCardData.youtube.engagement;
-
-  // Set default platform to Reddit
-  const defaultPlatform = "reddit";
-  switchPlatform(defaultPlatform);
-
-  // Initialize charts
-  initializeCharts();
-
-  // Fetch initial comments
-  fetchLatestComments(defaultPlatform);
-
-  // Set up auto-refresh for comments
-  setInterval(() => {
-    const platformSelect = document.getElementById("platform");
-    const platform = platformSelect ? platformSelect.value : defaultPlatform;
-    fetchLatestComments(platform);
-  }, 30000);
-
-  // Set up theme toggle
-  const themeToggle = document.getElementById("theme-toggle");
-  if (themeToggle) {
-    themeToggle.addEventListener("click", toggleTheme);
-  }
-
-  // Set up platform select dropdown
-  const platformSelectDropdown = document.getElementById("platform");
-  if (platformSelectDropdown) {
-    platformSelectDropdown.addEventListener("change", function () {
-      switchPlatform(this.value);
-    });
-  }
-});
-
-let currentPlatform = "reddit";
-
-// Global variables to store chart instances
-let redditChart = null;
-let platformComparisonChart = null;
-let emotionPieChart = null;
-
-// Common chart options
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  interaction: {
-    intersect: false,
-    mode: "index",
-  },
-  plugins: {
-    legend: {
-      display: false,
-    },
-    tooltip: {
-      backgroundColor: "rgba(15, 23, 42, 0.9)",
-      padding: 12,
-      bodySpacing: 4,
-      borderColor: "rgba(148, 163, 184, 0.1)",
-      borderWidth: 1,
-      titleColor: "#f8fafc",
-      bodyColor: "#f8fafc",
-      callbacks: {
-        label: function (context) {
-          return `${context.raw}%`;
-        },
-      },
-    },
-  },
-  scales: {
-    y: {
-      beginAtZero: false,
-      min: 0,
-      max: 80,
-      grid: {
-        color: "rgba(255, 255, 255, 0.1)",
-        drawBorder: false,
-      },
-      ticks: {
-        color: "#94a3b8",
-        callback: function (value) {
-          return value + "%";
-        },
-        stepSize: 20,
-      },
-    },
-    x: {
-      grid: {
-        display: false,
-      },
-      ticks: {
-        color: "#94a3b8",
-        maxRotation: 0,
-      },
-    },
-  },
+const emotionColors = {
+  joy: "#eab308", sadness: "#4169e1", anger: "#ef4444", fear: "#8b5cf6",
+  surprise: "#22c55e", neutral: "#94a3b8", disgust: "#0d9488"
 };
 
-// Function to initialize charts
-async function initializeCharts() {
-  try {
-    console.log("Initializing charts...");
-    const response = await fetch("http://localhost:8000/sentiment-trends");
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    const data = await response.json();
-    createCharts(data);
-  } catch (error) {
-    console.error("Error initializing charts:", error);
-    // If API fails, use hardcoded data
-    initializeChartsWithHardcodedData();
-  }
-}
-
-// Function to create or update charts
-function createCharts(data) {
-  const ctx = document.getElementById("redditChart");
-  if (!ctx) {
-    console.error("Chart canvas not found");
-    return;
-  }
-
-  // Destroy existing chart instances if they exist
-  if (redditChart) {
-    redditChart.destroy();
-  }
-  if (platformComparisonChart) {
-    platformComparisonChart.destroy();
-  }
-  if (emotionPieChart) {
-    emotionPieChart.destroy();
-  }
-
-  // Get the currently active platform from the select dropdown
-  const platformSelect = document.getElementById("platform");
-  const platform = platformSelect ? platformSelect.value : "reddit"; // Default to reddit if no platform selected
-
-  // Create new chart with only the selected platform's data
-  redditChart = new Chart(ctx, {
-    type: "line",
-    data: {
-      labels: data.time_labels,
-      datasets: [
-        {
-          label: platform.charAt(0).toUpperCase() + platform.slice(1),
-          data: platform === "reddit" ? data.reddit_trend : data.youtube_trend,
-          borderColor: platform === "reddit" ? "#ff4500" : "#ff0000",
-          tension: 0.4,
-          fill: false,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          position: "top",
-        },
-      },
-      scales: {
-        y: {
-          beginAtZero: true,
-          max: 100,
-          ticks: {
-            callback: function (value) {
-              return value + "%";
-            },
-          },
-        },
-      },
-    },
-  });
-
-  // Create emotion pie chart
-  const emotionCtx = document.getElementById("emotionPieChart");
-  if (emotionCtx) {
-    // Get emotion data from the API response
-    const emotionData = data.emotions || {
-      joy: 35,
-      sadness: 25,
-      anger: 15,
-      fear: 10,
-      surprise: 15,
-    };
-
-    // Update emotion list values
-    updateEmotionList(emotionData);
-
-    // Create pie chart
-    emotionPieChart = new Chart(emotionCtx, {
-      type: "pie",
-      data: {
-        labels: ["Joy", "Sadness", "Anger", "Fear", "Surprise"],
-        datasets: [
-          {
-            data: [
-              emotionData.joy || 0,
-              emotionData.sadness || 0,
-              emotionData.anger || 0,
-              emotionData.fear || 0,
-              emotionData.surprise || 0,
-            ],
-            backgroundColor: [
-              "#FFD700", // Joy - Gold
-              "#4169E1", // Sadness - Blue
-              "#FF4500", // Anger - Red
-              "#800080", // Fear - Purple
-              "#32CD32", // Surprise - Green
-            ],
-            borderWidth: 1,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            position: "right",
-            labels: {
-              color: document.body.classList.contains("dark-mode")
-                ? "#f8fafc"
-                : "#1e293b",
-            },
-          },
-          tooltip: {
-            callbacks: {
-              label: function (context) {
-                return `${context.label}: ${context.raw}%`;
-              },
-            },
-          },
-        },
-      },
-    });
-  }
-}
-
-// Function to initialize charts with hardcoded data
-function initializeChartsWithHardcodedData() {
-  console.log("Using hardcoded data for charts");
-
-  // Get the currently active platform from the select dropdown
-  const platformSelect = document.getElementById("platform");
-  const platform = platformSelect ? platformSelect.value : "reddit"; // Default to reddit if no platform selected
-
-  // Generate sample data
-  const sampleData = {
-    time_labels: Array.from({ length: 24 }, (_, i) => `${23 - i}:00`),
-    reddit_trend: Array.from(
-      { length: 24 },
-      () => Math.floor(Math.random() * 30) + 40
-    ),
-    youtube_trend: Array.from(
-      { length: 24 },
-      () => Math.floor(Math.random() * 30) + 35
-    ),
-    emotions: {
-      joy: 35,
-      sadness: 25,
-      anger: 15,
-      fear: 10,
-      surprise: 15,
-    },
-  };
-
-  // Create chart with only the selected platform's data
-  const ctx = document.getElementById("redditChart");
-  if (!ctx) {
-    console.error("Chart canvas not found");
-    return;
-  }
-
-  // Destroy existing chart instances if they exist
-  if (redditChart) {
-    redditChart.destroy();
-  }
-  if (platformComparisonChart) {
-    platformComparisonChart.destroy();
-  }
-  if (emotionPieChart) {
-    emotionPieChart.destroy();
-  }
-
-  redditChart = new Chart(ctx, {
-    type: "line",
-    data: {
-      labels: sampleData.time_labels,
-      datasets: [
-        {
-          label: platform.charAt(0).toUpperCase() + platform.slice(1),
-          data:
-            platform === "reddit"
-              ? sampleData.reddit_trend
-              : sampleData.youtube_trend,
-          borderColor: platform === "reddit" ? "#ff4500" : "#ff0000",
-          tension: 0.4,
-          fill: false,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          position: "top",
-        },
-      },
-      scales: {
-        y: {
-          beginAtZero: true,
-          max: 100,
-          ticks: {
-            callback: function (value) {
-              return value + "%";
-            },
-          },
-        },
-      },
-    },
-  });
-
-  // Create emotion pie chart with hardcoded data
-  const emotionCtx = document.getElementById("emotionPieChart");
-  if (emotionCtx) {
-    // Update emotion list values
-    updateEmotionList(sampleData.emotions);
-
-    // Create pie chart
-    emotionPieChart = new Chart(emotionCtx, {
-      type: "pie",
-      data: {
-        labels: ["Joy", "Sadness", "Anger", "Fear", "Surprise"],
-        datasets: [
-          {
-            data: [
-              sampleData.emotions.joy,
-              sampleData.emotions.sadness,
-              sampleData.emotions.anger,
-              sampleData.emotions.fear,
-              sampleData.emotions.surprise,
-            ],
-            backgroundColor: [
-              "#FFD700", // Joy - Gold
-              "#4169E1", // Sadness - Blue
-              "#FF4500", // Anger - Red
-              "#800080", // Fear - Purple
-              "#32CD32", // Surprise - Green
-            ],
-            borderWidth: 1,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            position: "right",
-            labels: {
-              color: document.body.classList.contains("dark-mode")
-                ? "#f8fafc"
-                : "#1e293b",
-            },
-          },
-          tooltip: {
-            callbacks: {
-              label: function (context) {
-                return `${context.label}: ${context.raw}%`;
-              },
-            },
-          },
-        },
-      },
-    });
-  }
-}
-
-// Function to update emotion list values
-function updateEmotionList(emotionData) {
-  const emotionItems = document.querySelectorAll(".emotion-item");
-  if (emotionItems.length === 0) return;
-
-  // Update each emotion item
-  emotionItems.forEach((item) => {
-    const emotionName = item
-      .querySelector(".emotion-info span:first-child")
-      .textContent.toLowerCase();
-    const emotionValue = item.querySelector(".emotion-value");
-    const progressBar = item.querySelector(".progress");
-
-    if (emotionValue && progressBar && emotionData[emotionName] !== undefined) {
-      const value = emotionData[emotionName];
-      emotionValue.textContent = `${value}%`;
-      progressBar.style.width = `${value}%`;
-    }
-  });
-}
-
-// Function to switch between platforms
-function switchPlatform(platform) {
-  // Update platform selection dropdown
-  const platformSelect = document.querySelector(".platform-select");
-  if (platformSelect) {
-    platformSelect.value = platform;
-  }
-
-  // Update chart visibility and titles
-  const redditChart = document.querySelector(".reddit-chart");
-  const youtubeChart = document.querySelector(".youtube-chart");
-  const redditTitle = document.querySelector(".reddit-title");
-  const youtubeTitle = document.querySelector(".youtube-title");
-
-  if (platform === "reddit") {
-    redditChart.style.display = "block";
-    youtubeChart.style.display = "none";
-    redditTitle.classList.add("active");
-    youtubeTitle.classList.remove("active");
-  } else {
-    redditChart.style.display = "none";
-    youtubeChart.style.display = "block";
-    redditTitle.classList.remove("active");
-    youtubeTitle.classList.add("active");
-  }
-
-  // Fetch platform-specific comments
-  fetchLatestComments(platform);
-}
-
-// Function to fetch data from URL
-async function fetchData() {
-  const urlInput = document.getElementById("url-input");
-  const url = urlInput.value.trim();
-  const platform = document.querySelector(".platform-select").value;
-
-  if (!url) {
-    showError("Please enter a URL");
-    return;
-  }
-
-  // Show loading state
-  showLoading();
-
-  try {
-    // Make API call to analyze URL
-    const response = await fetch("http://localhost:8000/analyze-url", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ url, platform }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`API error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    console.log("Received analysis data:", data);
-
-    // Update UI with response data
-    updateUI(data);
-
-    // Fetch platform-specific comments
-    fetchLatestComments(platform);
-
-    // Hide loading state
-    hideLoading();
-  } catch (error) {
-    console.error("Error fetching data:", error);
-    showError(error.message);
-    hideLoading();
-  }
-}
-
-// Function to update platform data from API response
-function updatePlatformData(platform, data) {
-  // Update percentage
-  const percentageElement = document.getElementById(`${platform}-percentage`);
-  if (percentageElement && data.percentage) {
-    percentageElement.textContent = `${data.percentage}%`;
-  }
-
-  // Update trend
-  const trendElement = document.getElementById(`${platform}-trend`);
-  const trendValueElement = document.getElementById(`${platform}-trend-value`);
-  if (trendElement && trendValueElement && data.trend) {
-    const isPositive = data.trend > 0;
-    trendElement.className = `trend ${isPositive ? "positive" : "negative"}`;
-    trendElement.querySelector("i").className = isPositive
-      ? "fas fa-arrow-up"
-      : "fas fa-arrow-down";
-    trendValueElement.textContent = `${Math.abs(data.trend)}% since yesterday`;
-  }
-
-  // Update chart data
-  const chart =
-    platform === "reddit" ? window.redditChart : window.youtubeChart;
-
-  if (chart && data.chartData) {
-    chart.data.datasets[0].data = data.chartData;
-    chart.update();
-  }
-}
-
-// Function to update emotion chart data
-function updateEmotionChart(data) {
-  const emotionChart = window.emotionChart;
-  emotionChart.data.datasets[0].data = data;
-  emotionChart.update();
-
-  // Update progress bars
-  const emotions = ["Joy", "Sadness", "Anger", "Fear", "Surprise"];
-  emotions.forEach((emotion, index) => {
-    const emotionItem = document.querySelector(
-      `.emotion-item:nth-child(${index + 1})`
-    );
-    const valueSpan = emotionItem.querySelector(".emotion-value");
-    const progressBar = emotionItem.querySelector(".progress");
-
-    valueSpan.textContent = data[index] + "%";
-    progressBar.style.width = data[index] + "%";
-  });
-}
-
-// Example function to simulate real-time updates
-function simulateEmotionUpdates() {
-  setInterval(() => {
-    const newData = [
-      Math.floor(Math.random() * 30) + 20, // Joy: 20-50%
-      Math.floor(Math.random() * 20) + 15, // Sadness: 15-35%
-      Math.floor(Math.random() * 15) + 10, // Anger: 10-25%
-      Math.floor(Math.random() * 10) + 5, // Fear: 5-15%
-      Math.floor(Math.random() * 15) + 10, // Surprise: 10-25%
-    ];
-    updateEmotionChart(newData);
-  }, 5000); // Update every 5 seconds
-}
-
-// Theme toggle functionality
-const themeToggle = document.getElementById("theme-toggle");
-const darkModeCheckbox = document.getElementById("dark-mode");
-
-// Function to update theme
-function updateTheme(isDark, showNotification = true) {
-  // Update document class
-  document.documentElement.classList.toggle("dark", isDark);
-  document.body.classList.toggle("dark-mode", isDark);
-
-  // Update localStorage
-  localStorage.setItem("theme-preference", isDark ? "dark" : "light");
-
-  // Update theme toggle button state
-  if (themeToggle) {
-    themeToggle.setAttribute("aria-label", isDark ? "dark" : "light");
-    themeToggle.classList.toggle("active", isDark);
-  }
-
-  // Update dark mode checkbox
-  if (darkModeCheckbox) {
-    darkModeCheckbox.checked = isDark;
-  }
-
-  // Recreate platform comparison chart with updated colors
-  if (window.platformChart) {
-    const oldData = window.platformChart.data;
-    window.platformChart.destroy();
-    const platformCtx = document
-      .getElementById("platformComparisonChart")
-      .getContext("2d");
-    window.platformChart = new Chart(platformCtx, {
-      type: "bar",
-      data: oldData,
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-          y: {
-            beginAtZero: true,
-            grid: {
-              color: "rgba(255, 255, 255, 0.1)",
-            },
-            ticks: {
-              color: isDark ? "#FFFFFF" : "#000000",
-            },
-          },
-          x: {
-            grid: {
-              display: false,
-            },
-            ticks: {
-              color: isDark ? "#FFFFFF" : "#000000",
-            },
-          },
-        },
-        plugins: {
-          legend: {
-            display: true,
-            position: "bottom",
-            align: "center",
-            labels: {
-              color: isDark ? "#FFFFFF" : "#000000",
-              usePointStyle: true,
-              pointStyle: "circle",
-              padding: 20,
-              font: {
-                size: 12,
-              },
-            },
-          },
-        },
-      },
-    });
-  }
-
-  // Show notification only if explicitly requested
-  if (showNotification) {
-    showNotification(`${isDark ? "Dark" : "Light"} mode enabled!`, "info");
-  }
-}
-
-// Function to initialize theme
-function initializeTheme() {
-  const savedTheme = localStorage.getItem("theme-preference");
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const isDark = savedTheme === "dark" || (!savedTheme && prefersDark);
-  updateTheme(isDark, false); // Don't show notification on initialization
-}
-
-// Initialize theme on page load
-initializeTheme();
-
-// Theme toggle button click handler
-if (themeToggle) {
-  themeToggle.addEventListener("click", () => {
-    const isDark = document.documentElement.classList.contains("dark");
-    updateTheme(!isDark);
-  });
-}
-
-// Dark mode checkbox change handler
-if (darkModeCheckbox) {
-  darkModeCheckbox.addEventListener("change", (e) => {
-    updateTheme(e.target.checked);
-  });
-}
-
-// Listen for theme changes from other pages
-window.addEventListener("storage", (e) => {
-  if (e.key === "theme-preference") {
-    const isDark = e.newValue === "dark";
-    updateTheme(isDark);
-  }
-});
-
-// Listen for system theme changes
-window
-  .matchMedia("(prefers-color-scheme: dark)")
-  .addEventListener("change", (e) => {
-    if (!localStorage.getItem("theme-preference")) {
-      updateTheme(e.matches);
-    }
-  });
-
-// Load dashboard statistics
-function loadDashboardStats() {
-  // In a real application, this would fetch from your API
-  // For now, we'll simulate the data
-
-  // Simulate API call delay
-  setTimeout(() => {
-    // Update overall sentiment
-    document.getElementById("overall-sentiment").textContent = "62%";
-
-    // Update total posts
-    document.getElementById("total-posts").textContent = "1,248";
-
-    // Update trending topics
-    document.getElementById("trending-topics").textContent = "5";
-
-    // Show notification
-    showNotification("Dashboard stats updated", "success");
-  }, 1000);
-}
-
-// Update comment analysis function
-async function analyzeComments() {
-  const platform = document.getElementById("platform").value;
-  const url = document.getElementById("input").value;
-  const resultsDiv = document.getElementById("results");
-
-  if (!url) {
-    showNotification("Please enter a valid URL", "error");
-    return;
-  }
-
-  // Show loading state
-  resultsDiv.innerHTML = '<div class="loading">Analyzing comments...</div>';
-
-  try {
-    // Simulate API call with timeout
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-
-    // Simulated analysis results
-    const results = {
-      sentiment: Math.random() > 0.5 ? "positive" : "negative",
-      score: Math.floor(Math.random() * 100),
-      totalComments: Math.floor(Math.random() * 1000),
-      emotions: {
-        joy: Math.floor(Math.random() * 100),
-        sadness: Math.floor(Math.random() * 100),
-        anger: Math.floor(Math.random() * 100),
-        fear: Math.floor(Math.random() * 100),
-        surprise: Math.floor(Math.random() * 100),
-      },
-    };
-
-    // Display results
-    resultsDiv.innerHTML = `
-      <div class="analysis-result">
-        <div class="result-header">
-          <h3>Analysis Results</h3>
-          <span class="sentiment ${results.sentiment}">${
-      results.sentiment
-    }</span>
-        </div>
-        <div class="result-details">
-          <div class="result-detail">
-            <span class="detail-label">Sentiment Score:</span>
-            <span class="detail-value">${results.score}%</span>
-          </div>
-          <div class="result-detail">
-            <span class="detail-label">Total Comments:</span>
-            <span class="detail-value">${results.totalComments}</span>
-          </div>
-        </div>
-        <div class="emotion-breakdown">
-          <h4>Emotion Breakdown</h4>
-          <div class="emotion-list">
-            ${Object.entries(results.emotions)
-              .map(
-                ([emotion, value]) => `
-              <div class="emotion-item">
-                <div class="emotion-info">
-                  <span>${
-                    emotion.charAt(0).toUpperCase() + emotion.slice(1)
-                  }</span>
-                  <span class="emotion-value">${value}%</span>
-                </div>
-                <div class="progress-bar">
-                  <div class="progress" style="width: ${value}%; background-color: ${getEmotionColor(
-                  emotion
-                )};"></div>
-                </div>
-              </div>
-            `
-              )
-              .join("")}
-          </div>
-        </div>
-      </div>
-    `;
-
-    showNotification("Analysis completed successfully", "success");
-  } catch (error) {
-    resultsDiv.innerHTML =
-      '<div class="error">Error analyzing comments. Please try again.</div>';
-    showNotification("Error analyzing comments", "error");
-  }
-}
-
-function getEmotionColor(emotion) {
-  const colors = {
-    joy: "#22c55e",
-    sadness: "#3b82f6",
-    anger: "#ef4444",
-    fear: "#8b5cf6",
-    surprise: "#f59e0b",
-  };
-  return colors[emotion] || "#94a3b8";
-}
-
-// Emotion keywords mapping
-const emotionKeywords = {
-  joy: [
-    "happy",
-    "excited",
-    "great",
-    "wonderful",
-    "amazing",
-    "love",
-    "joy",
-    "delight",
-    "fantastic",
-    "brilliant",
-  ],
-  sadness: [
-    "sad",
-    "unhappy",
-    "depressed",
-    "miserable",
-    "heartbroken",
-    "grief",
-    "sorrow",
-    "unfortunate",
-    "tragic",
-  ],
-  anger: [
-    "angry",
-    "mad",
-    "furious",
-    "outraged",
-    "hate",
-    "terrible",
-    "awful",
-    "horrible",
-    "disgusting",
-    "annoying",
-  ],
-  fear: [
-    "scared",
-    "afraid",
-    "terrified",
-    "fearful",
-    "worried",
-    "anxious",
-    "nervous",
-    "panic",
-    "dread",
-    "horrified",
-  ],
-  surprise: [
-    "surprised",
-    "shocked",
-    "amazed",
-    "astonished",
-    "unexpected",
-    "wow",
-    "incredible",
-    "unbelievable",
-    "stunned",
-  ],
-};
-
-// Function to analyze text for emotions
-function analyzeEmotions(text) {
-  const emotions = {
-    joy: 0,
-    sadness: 0,
-    anger: 0,
-    fear: 0,
-    surprise: 0,
-  };
-
-  const words = text.toLowerCase().split(/\s+/);
-  let totalEmotions = 0;
-
-  // Count emotion keywords
-  words.forEach((word) => {
-    Object.entries(emotionKeywords).forEach(([emotion, keywords]) => {
-      if (keywords.includes(word)) {
-        emotions[emotion]++;
-        totalEmotions++;
-      }
-    });
-  });
-
-  // Convert to percentages
-  if (totalEmotions > 0) {
-    Object.keys(emotions).forEach((emotion) => {
-      emotions[emotion] = Math.round((emotions[emotion] / totalEmotions) * 100);
-    });
-  }
-
-  return emotions;
-}
-
-// Function to filter comments by emotion
-function filterCommentsByEmotion(comments, emotion) {
-  return comments.filter((comment) => {
-    const words = comment.toLowerCase().split(/\s+/);
-    return emotionKeywords[emotion].some((keyword) => words.includes(keyword));
-  });
-}
-
-// Function to set up quick analysis functionality
-function setupQuickAnalysis() {
-  const quickAnalyzeBtn = document.getElementById("quick-analyze-btn");
-  const quickUrlInput = document.getElementById("quick-url-input");
-  const quickResult = document.getElementById("quick-analysis-result");
-
-  // If any of the required elements are missing, return silently
-  if (!quickAnalyzeBtn || !quickUrlInput || !quickResult) {
-    console.log("Quick analysis elements not found, skipping setup");
-    return;
-  }
-
-  quickAnalyzeBtn.addEventListener("click", async function () {
-    const url = quickUrlInput.value.trim();
-
-    if (!url) {
-      showNotification("Please enter a URL to analyze", "error");
-      return;
-    }
-
-    // Show loading state
-    quickResult.innerHTML =
-      '<div class="placeholder-text"><i class="fas fa-spinner fa-spin"></i> Analyzing...</div>';
-
-    try {
-      // Determine platform
-      const platform = url.includes("youtube.com")
-        ? "youtube"
-        : url.includes("reddit.com")
-        ? "reddit"
-        : null;
-
-      if (!platform) {
-        throw new Error(
-          "Unsupported URL. Please enter a YouTube or Reddit URL."
-        );
-      }
-
-      // Call your FastAPI endpoint
-      const response = await fetch("http://localhost:8000/analyze", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          platform: platform,
-          input: url,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Analysis failed");
-      }
-
-      const data = await response.json();
-
-      // Process the response data to display results
-      quickResult.innerHTML = `
-                <div class="analysis-result">
-                    <div class="result-header">
-                        <div class="result-title">Content Analysis</div>
-                        <div class="result-score sentiment-${getSentimentClass(
-                          data.sentiment_stats
-                        )}">
-                            ${calculateOverallSentiment(data.sentiment_stats)}%
-                        </div>
-                    </div>
-                    <div class="emotion-filters">
-                        <h4>Filter by Emotion</h4>
-                        <div class="emotion-buttons">
-                            ${Object.entries(data.emotion_stats)
-                              .map(
-                                ([emotion, count]) => `
-                                <button class="emotion-filter-btn ${emotion}" data-emotion="${emotion}">
-                                    <i class="fas fa-${getEmotionIcon(
-                                      emotion
-                                    )}"></i>
-                                    ${
-                                      emotion.charAt(0).toUpperCase() +
-                                      emotion.slice(1)
-                                    } (${count})
-                                </button>
-                            `
-                              )
-                              .join("")}
-                        </div>
-                    </div>
-                    <div class="filtered-comments">
-                        <h4>Sample Comments</h4>
-                        <div class="comments-list">
-                            ${data.sample_comments
-                              .map(
-                                (comment) => `
-                                <div class="comment-item">
-                                    <p>${comment.text}</p>
-                                    <div class="comment-emotions">
-                                        <span class="sentiment-tag sentiment-${comment.sentiment.label.toLowerCase()}">
-                                            ${comment.sentiment.label}
-                                        </span>
-                                        <span class="emotion-tag ${comment.emotion.label.toLowerCase()}">
-                                            ${comment.emotion.label}
-                                        </span>
-                                    </div>
-                                </div>
-                            `
-                              )
-                              .join("")}
-                        </div>
-                    </div>
-                </div>
-            `;
-
-      // Add event listeners to emotion filter buttons
-      document.querySelectorAll(".emotion-filter-btn").forEach((btn) => {
-        btn.addEventListener("click", function () {
-          const emotion = this.dataset.emotion;
-          const filteredComments = data.sample_comments.filter(
-            (c) => c.emotion.label.toLowerCase() === emotion
-          );
-
-          // Update comments list
-          const commentsList = document.querySelector(".comments-list");
-          commentsList.innerHTML = filteredComments
-            .map(
-              (comment) => `
-                        <div class="comment-item">
-                            <p>${comment.text}</p>
-                            <div class="comment-emotions">
-                                <span class="emotion-tag ${emotion}">
-                                    ${
-                                      emotion.charAt(0).toUpperCase() +
-                                      emotion.slice(1)
-                                    }
-                                </span>
-                            </div>
-                        </div>
-                    `
-            )
-            .join("");
-
-          // Update active state
-          document
-            .querySelectorAll(".emotion-filter-btn")
-            .forEach((b) => b.classList.remove("active"));
-          this.classList.add("active");
-        });
-      });
-
-      showNotification("Analysis complete", "success");
-    } catch (error) {
-      console.error("Error:", error);
-      quickResult.innerHTML = `<div class="error-text">Error: ${error.message}</div>`;
-      showNotification(error.message, "error");
-    }
-  });
-}
-
-// Helper functions
-function getSentimentClass(sentimentStats) {
-  const positive = sentimentStats.positive || 0;
-  const negative = sentimentStats.negative || 0;
-  return positive > negative
-    ? "positive"
-    : negative > positive
-    ? "negative"
-    : "neutral";
-}
-
-function calculateOverallSentiment(sentimentStats) {
-  const total =
-    (sentimentStats.positive || 0) +
-    (sentimentStats.negative || 0) +
-    (sentimentStats.neutral || 0);
-  if (total === 0) return 0;
-  return Math.round(((sentimentStats.positive || 0) / total) * 100);
-}
-
-function getEmotionIcon(emotion) {
-  const icons = {
-    joy: "smile",
-    sadness: "sad-tear",
-    anger: "angry",
-    fear: "fear",
-    surprise: "surprise",
-  };
-  return icons[emotion] || "comment";
-}
-
-// Save recent search
-function saveRecentSearch(url, sentimentScore) {
-  // Get existing searches
-  let recentSearches = JSON.parse(
-    localStorage.getItem("recentSearches") || "[]"
-  );
-
-  // Add new search
-  recentSearches.unshift({
-    url: url,
-    sentiment: sentimentScore,
-    timestamp: new Date().toISOString(),
-  });
-
-  // Limit to 5 searches
-  if (recentSearches.length > 5) {
-    recentSearches = recentSearches.slice(0, 5);
-  }
-
-  // Save to localStorage
-  localStorage.setItem("recentSearches", JSON.stringify(recentSearches));
-
-  // Reload recent searches display
-  loadRecentSearches();
-}
-
-// Load recent searches
-function loadRecentSearches() {
-  const recentSearchesContainer = document.getElementById("recent-searches");
-
-  // Get searches from localStorage
-  const recentSearches = JSON.parse(
-    localStorage.getItem("recentSearches") || "[]"
-  );
-
-  if (recentSearches.length === 0) {
-    recentSearchesContainer.innerHTML =
-      '<div class="placeholder-text">Your recent searches will appear here</div>';
-    return;
-  }
-
-  // Create HTML for each search
-  let html = "";
-  recentSearches.forEach((search) => {
-    const sentimentClass =
-      search.sentiment > 60
-        ? "sentiment-positive"
-        : search.sentiment < 40
-        ? "sentiment-negative"
-        : "sentiment-neutral";
-
-    html += `
-            <div class="recent-search-item">
-                <div class="recent-search-url">${search.url}</div>
-                <div class="recent-search-sentiment ${sentimentClass}">${search.sentiment}%</div>
-            </div>
-        `;
-  });
-
-  recentSearchesContainer.innerHTML = html;
-}
-
-// Notification function
-function showNotification(message, type = "info") {
-  // Create notification element
-  const notification = document.createElement("div");
-  notification.className = `notification ${type}`;
-  notification.innerHTML = `
-        <div class="notification-content">
-            <i class="fas ${
-              type === "success"
-                ? "fa-check-circle"
-                : type === "error"
-                ? "fa-exclamation-circle"
-                : "fa-info-circle"
-            }"></i>
-            <span>${message}</span>
-        </div>
-        <button class="notification-close"><i class="fas fa-times"></i></button>
-    `;
-
-  // Add to document
-  document.body.appendChild(notification);
-
-  // Add show class after a small delay (for animation)
-  setTimeout(() => {
-    notification.classList.add("show");
-  }, 10);
-
-  // Add close button functionality
-  const closeBtn = notification.querySelector(".notification-close");
-  closeBtn.addEventListener("click", () => {
-    notification.classList.remove("show");
-    setTimeout(() => {
-      notification.remove();
-    }, 300);
-  });
-
-  // Auto remove after 5 seconds
-  setTimeout(() => {
-    if (notification.parentNode) {
-      notification.classList.remove("show");
-      setTimeout(() => {
-        notification.remove();
-      }, 300);
-    }
-  }, 5000);
-}
-
-// Add smooth scrolling for navigation links
-document.querySelectorAll('ul li a[href^="#"]').forEach((anchor) => {
-  anchor.addEventListener("click", function (e) {
-    e.preventDefault();
-    const targetId = this.getAttribute("href");
-    const targetElement = document.querySelector(targetId);
-
-    if (targetElement) {
-      targetElement.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-
-      // Update active state of nav links
-      document.querySelectorAll("ul li a").forEach((link) => {
-        link.classList.remove("active");
-      });
-      this.classList.add("active");
-    }
-  });
-});
-
-// Load custom tracking data
-function loadCustomTracking() {
-  const customTrackingContainer = document.querySelector(
-    ".custom-tracking-list"
-  );
-
-  // Dummy tracking data
-  const trackingData = [
-    {
-      id: 1,
-      name: "Election Sentiment",
-      keywords: ["election", "vote", "democracy", "politics"],
-      platforms: ["reddit", "youtube"],
-      sentiment: 65,
-      volume: 1250,
-      trend: "positive",
-      lastUpdated: "2 hours ago",
-    },
-    {
-      id: 2,
-      name: "Product Launch",
-      keywords: ["new product", "launch", "release", "announcement"],
-      platforms: ["reddit"],
-      sentiment: 78,
-      volume: 850,
-      trend: "positive",
-      lastUpdated: "5 hours ago",
-    },
-    {
-      id: 3,
-      name: "Brand Reputation",
-      keywords: ["brand", "company", "service", "quality"],
-      platforms: ["youtube"],
-      sentiment: 45,
-      volume: 2100,
-      trend: "negative",
-      lastUpdated: "1 hour ago",
-    },
-    {
-      id: 4,
-      name: "Tech Trends",
-      keywords: ["technology", "innovation", "future", "AI"],
-      platforms: ["reddit", "youtube"],
-      sentiment: 72,
-      volume: 1800,
-      trend: "positive",
-      lastUpdated: "3 hours ago",
-    },
-  ];
-
-  // Create HTML for each tracking item
-  let html = "";
-  trackingData.forEach((item) => {
-    const sentimentClass =
-      item.sentiment > 60
-        ? "sentiment-positive"
-        : item.sentiment < 40
-        ? "sentiment-negative"
-        : "sentiment-neutral";
-
-    const trendIcon =
-      item.trend === "positive" ? "fa-arrow-up" : "fa-arrow-down";
-    const trendClass = item.trend === "positive" ? "positive" : "negative";
-
-    html += `
-            <div class="tracking-item">
-                <div class="tracking-header">
-                    <h4 class="tracking-title">${item.name}</h4>
-                    <div class="tracking-actions">
-                        <button class="edit-btn" title="Edit tracking">
-                            <i class="fas fa-edit"></i>
-                        </button>
-                        <button class="delete-btn" title="Delete tracking">
-                            <i class="fas fa-trash"></i>
-                        </button>
-                    </div>
-                </div>
-                <div class="tracking-details">
-                    <div class="tracking-keywords">
-                        <i class="fas fa-tags"></i>
-                        <span class="tracking-text">${item.keywords.join(
-                          ", "
-                        )}</span>
-                    </div>
-                    <div class="tracking-platforms">
-                        <i class="fas fa-globe"></i>
-                        <span class="tracking-text">${item.platforms.join(
-                          ", "
-                        )}</span>
-                    </div>
-                </div>
-                <div class="tracking-metrics">
-                    <div class="metric">
-                        <span class="metric-label tracking-text">Sentiment</span>
-                        <span class="metric-value ${sentimentClass}">${
-      item.sentiment
-    }%</span>
-                    </div>
-                    <div class="metric">
-                        <span class="metric-label tracking-text">Volume</span>
-                        <span class="metric-value tracking-text">${item.volume.toLocaleString()}</span>
-                    </div>
-                    <div class="metric">
-                        <span class="metric-label tracking-text">Trend</span>
-                        <span class="metric-value ${trendClass}">
-                            <i class="fas ${trendIcon}"></i>
-                            ${item.trend}
-                        </span>
-                    </div>
-                </div>
-                <div class="tracking-footer">
-                    <span class="last-updated tracking-text">Last updated: ${
-                      item.lastUpdated
-                    }</span>
-                </div>
-            </div>
-        `;
-  });
-
-  customTrackingContainer.innerHTML = html;
-
-  // Add event listeners for edit and delete buttons
-  document.querySelectorAll(".edit-btn").forEach((btn) => {
-    btn.addEventListener("click", function () {
-      const trackingItem = this.closest(".tracking-item");
-      const trackingName =
-        trackingItem.querySelector(".tracking-title").textContent;
-      showNotification(`Editing tracking: ${trackingName}`, "info");
-    });
-  });
-
-  document.querySelectorAll(".delete-btn").forEach((btn) => {
-    btn.addEventListener("click", function () {
-      const trackingItem = this.closest(".tracking-item");
-      const trackingName =
-        trackingItem.querySelector(".tracking-title").textContent;
-      if (confirm(`Are you sure you want to delete "${trackingName}"?`)) {
-        trackingItem.remove();
-        showNotification(`Deleted tracking: ${trackingName}`, "success");
-      }
-    });
-  });
-}
-
-// Hardcoded stats data
-const hardcodedStats = {
-  totalPosts: "2,547",
-  totalComments: "15,892",
-  averageSentiment: "68.5%",
-  engagementRate: "7.2%",
-  platformStats: {
-    reddit: {
-      posts: "1,234",
-      comments: "8,567",
-      sentiment: "65.3%",
-      engagement: "6.8%",
-    },
-    youtube: {
-      posts: "1,313",
-      comments: "7,325",
-      sentiment: "71.7%",
-      engagement: "7.6%",
-    },
-  },
-  emotionBreakdown: {
-    joy: 35,
-    sadness: 15,
-    anger: 10,
-    fear: 8,
-    surprise: 12,
-    neutral: 20,
-  },
-  recentSearches: [
-    { query: "tech reviews", count: 156, sentiment: "72.3%" },
-    { query: "gaming news", count: 143, sentiment: "68.7%" },
-    { query: "product launches", count: 98, sentiment: "65.4%" },
-    { query: "market trends", count: 87, sentiment: "70.1%" },
-    { query: "user feedback", count: 76, sentiment: "63.2%" },
-  ],
-  advancedMetrics: {
-    engagement: 12923,
-    posts: 3499,
-    activeUsers: 7604,
-    impressions: 88014,
-    likes: 4495,
-    comments: 377,
-    shares: 892,
-  },
-};
-
-// Update dashboard stats
-function updateDashboardStats() {
-  // Update total stats
-  document.getElementById("totalPosts").textContent = hardcodedStats.totalPosts;
-  document.getElementById("totalComments").textContent =
-    hardcodedStats.totalComments;
-  document.getElementById("averageSentiment").textContent =
-    hardcodedStats.averageSentiment;
-  document.getElementById("engagementRate").textContent =
-    hardcodedStats.engagementRate;
-
-  // Update platform stats
-  document.getElementById("redditPosts").textContent =
-    hardcodedStats.platformStats.reddit.posts;
-  document.getElementById("redditComments").textContent =
-    hardcodedStats.platformStats.reddit.comments;
-  document.getElementById("redditSentiment").textContent =
-    hardcodedStats.platformStats.reddit.sentiment;
-  document.getElementById("redditEngagement").textContent =
-    hardcodedStats.platformStats.reddit.engagement;
-
-  document.getElementById("youtubePosts").textContent =
-    hardcodedStats.platformStats.youtube.posts;
-  document.getElementById("youtubeComments").textContent =
-    hardcodedStats.platformStats.youtube.comments;
-  document.getElementById("youtubeSentiment").textContent =
-    hardcodedStats.platformStats.youtube.sentiment;
-  document.getElementById("youtubeEngagement").textContent =
-    hardcodedStats.platformStats.youtube.engagement;
-
-  // Update advanced metrics
-  updateAdvancedMetrics();
-
-  // Update emotion breakdown
-  const emotionChart = document.getElementById("emotionChart");
+function renderEmotions(stats = {}) {
+  const list = document.querySelector("#emotions .emotion-list");
+  list.replaceChildren();
   if (emotionChart) {
-    const ctx = emotionChart.getContext("2d");
-    new Chart(ctx, {
-      type: "doughnut",
-      data: {
-        labels: Object.keys(hardcodedStats.emotionBreakdown),
-        datasets: [
-          {
-            data: Object.values(hardcodedStats.emotionBreakdown),
-            backgroundColor: [
-              "#FFD700", // joy
-              "#4169E1", // sadness
-              "#FF4500", // anger
-              "#800080", // fear
-              "#32CD32", // surprise
-              "#808080", // neutral
-            ],
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-      },
-    });
+    emotionChart.destroy();
+    emotionChart = null;
   }
-
-  // Update recent searches
-  const recentSearchesList = document.getElementById("recentSearches");
-  if (recentSearchesList) {
-    recentSearchesList.innerHTML = hardcodedStats.recentSearches
-      .map(
-        (search) => `
-            <div class="search-item">
-                <div class="search-query">${search.query}</div>
-                <div class="search-stats">
-                    <span class="search-count">${search.count} posts</span>
-                    <span class="search-sentiment">${search.sentiment}</span>
-                </div>
-            </div>
-        `
-      )
-      .join("");
-  }
-}
-
-// Function to fetch latest metrics data
-function fetchLatestMetrics() {
-  // In a real application, this would be an API call
-  // For now, we'll simulate the data with random variations
-
-  // Get current values from the hardcoded stats
-  const currentMetrics = {
-    engagement: parseInt(
-      hardcodedStats.advancedMetrics.engagement.toString().replace(/,/g, "")
-    ),
-    posts: parseInt(
-      hardcodedStats.advancedMetrics.posts.toString().replace(/,/g, "")
-    ),
-    activeUsers: parseInt(
-      hardcodedStats.advancedMetrics.activeUsers.toString().replace(/,/g, "")
-    ),
-    impressions: parseInt(
-      hardcodedStats.advancedMetrics.impressions.toString().replace(/,/g, "")
-    ),
-    comments: parseInt(
-      hardcodedStats.advancedMetrics.comments.toString().replace(/,/g, "")
-    ),
-    shares: parseInt(
-      hardcodedStats.advancedMetrics.shares.toString().replace(/,/g, "")
-    ),
-    ctr: 3.84, // Current CTR value
-  };
-
-  // Generate new values with random variations
-  const newMetrics = {
-    engagement: Math.max(
-      0,
-      currentMetrics.engagement + Math.floor(Math.random() * 200) - 100
-    ),
-    posts: Math.max(
-      0,
-      currentMetrics.posts + Math.floor(Math.random() * 50) - 25
-    ),
-    activeUsers: Math.max(
-      0,
-      currentMetrics.activeUsers + Math.floor(Math.random() * 100) - 50
-    ),
-    impressions: Math.max(
-      0,
-      currentMetrics.impressions + Math.floor(Math.random() * 500) - 250
-    ),
-    comments: Math.max(
-      0,
-      currentMetrics.comments + Math.floor(Math.random() * 10) - 5
-    ),
-    shares: Math.max(
-      0,
-      currentMetrics.shares + Math.floor(Math.random() * 20) - 10
-    ),
-    ctr: Math.max(0.1, currentMetrics.ctr + (Math.random() * 0.4 - 0.2)),
-  };
-
-  // Update the hardcoded stats with new values
-  hardcodedStats.advancedMetrics = {
-    engagement: newMetrics.engagement,
-    posts: newMetrics.posts,
-    activeUsers: newMetrics.activeUsers,
-    impressions: newMetrics.impressions,
-    comments: newMetrics.comments,
-    shares: newMetrics.shares,
-    ctr: newMetrics.ctr,
-  };
-
-  return newMetrics;
-}
-
-// Function to update advanced metrics with real-time data
-function updateAdvancedMetrics() {
-  // Fetch latest metrics data
-  const latestMetrics = fetchLatestMetrics();
-
-  // Update each metric with the new values
-  const metricElements = document.querySelectorAll(
-    ".metrics-grid .metric-value"
-  );
-
-  // Map of metric titles to their corresponding values
-  const metricMap = {
-    Engagement: latestMetrics.engagement,
-    Posts: latestMetrics.posts,
-    "Active Users": latestMetrics.activeUsers,
-    Impressions: latestMetrics.impressions,
-    Comments: latestMetrics.comments,
-    CTR: latestMetrics.ctr.toFixed(2) + "%",
-  };
-
-  // Update each metric element
-  metricElements.forEach((element) => {
-    const metricTitle = element.previousElementSibling.textContent;
-    const newValue = metricMap[metricTitle];
-
-    if (newValue !== undefined) {
-      // Format the value with commas if it's a number
-      const formattedValue =
-        typeof newValue === "number" ? newValue.toLocaleString() : newValue;
-
-      // Update the text content
-      element.textContent = formattedValue;
-
-      // Add animation effect
-      element.classList.add("updated");
-      setTimeout(() => {
-        element.classList.remove("updated");
-      }, 1000);
-    }
-  });
-
-  // Update latest comments
-  fetchLatestComments();
-}
-
-// Function to fetch latest comments from API
-async function fetchLatestComments(platform = null) {
-  const commentsList = document.querySelector(".comments-list");
-  if (!commentsList) {
-    console.error("Comments list element not found");
+  const entries = Object.entries(stats).sort((a, b) => b[1] - a[1]);
+  document.querySelector(".emotion-chart-wrap").hidden = !entries.length || typeof Chart === "undefined";
+  if (!entries.length) {
+    list.append(element("p", "", "Analyze a URL to see its emotion breakdown."));
     return;
   }
-
-  const commentsSection = document.querySelector(".latest-comments-section h3");
-  if (commentsSection) {
-    commentsSection.innerHTML = `<i class="fas fa-comment-alt"></i> Top Comments ${
-      platform ? `from ${platform}` : ""
-    }`;
+  for (const [name, value] of entries) {
+    const item = element("div", "emotion-item");
+    const info = element("div", "emotion-info");
+    info.append(element("span", "", titleCase(name)), element("span", "emotion-value", value + "%"));
+    const bar = element("div", "progress-bar");
+    const progress = element("div", "progress");
+    progress.style.width = value + "%";
+    progress.style.backgroundColor = emotionColors[name] || "#94a3b8";
+    bar.append(progress);
+    item.append(info, bar);
+    list.append(item);
   }
-
-  try {
-    // Show loading state
-    commentsList.innerHTML =
-      '<div class="loading"><i class="fas fa-spinner fa-spin"></i> Loading comments...</div>';
-    console.log("Fetching top comments...");
-
-    // Make API call to fetch comments
-    const url = platform
-      ? `http://localhost:8000/top-comments?platform=${encodeURIComponent(
-          platform
-        )}`
-      : "http://localhost:8000/top-comments";
-
-    const response = await fetch(url, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
+  if (typeof Chart !== "undefined") {
+    emotionChart = new Chart(document.getElementById("emotionPieChart"), {
+      type: "pie",
+      data: {
+        labels: entries.map(([name]) => titleCase(name)),
+        datasets: [{ data: entries.map(([, value]) => value),
+          backgroundColor: entries.map(([name]) => emotionColors[name] || "#94a3b8") }]
       },
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false },
+          tooltip: { callbacks: { label: ctx => `${ctx.label}: ${ctx.raw}%` } } } }
     });
-
-    if (!response.ok) {
-      throw new Error(`API error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    console.log("Received comments data:", data);
-
-    if (!data.comments || !Array.isArray(data.comments)) {
-      throw new Error("Invalid comments data format");
-    }
-
-    // Generate HTML for comments with platform-specific styling
-    const commentsHTML = data.comments
-      .map((comment) => {
-        // Choose platform-specific icon
-        let platformIcon = "";
-        let platformClass = comment.platform.toLowerCase();
-
-        if (platformClass === "youtube") {
-          platformIcon = '<i class="fab fa-youtube"></i>';
-        } else if (platformClass === "reddit") {
-          platformIcon = '<i class="fab fa-reddit-alien"></i>';
-        }
-
-        return `
-        <div class="comment-item ${comment.sentiment}">
-          <div class="comment-header">
-            <div class="comment-user">
-              <span class="user-name">${comment.user}</span>
-              <span class="platform-badge ${platformClass}">${platformIcon} ${
-          comment.platform
-        }</span>
-            </div>
-            <span class="sentiment-badge ${comment.sentiment}">${
-          comment.sentiment
-        }</span>
-          </div>
-          <div class="comment-content">
-            ${comment.content}
-          </div>
-          <div class="comment-footer">
-            <span class="time">${comment.time}</span>
-            ${
-              platformClass === "youtube"
-                ? '<span class="likes"><i class="fas fa-thumbs-up"></i> ' +
-                  (Math.floor(Math.random() * 100) + 1) +
-                  "</span>"
-                : ""
-            }
-            ${
-              platformClass === "reddit"
-                ? '<span class="upvotes"><i class="fas fa-arrow-up"></i> ' +
-                  (Math.floor(Math.random() * 500) + 1) +
-                  "</span>"
-                : ""
-            }
-          </div>
-        </div>
-      `;
-      })
-      .join("");
-
-    // Update the comments list with a fade effect
-    commentsList.style.opacity = "0";
-    setTimeout(() => {
-      if (commentsHTML) {
-        commentsList.innerHTML = commentsHTML;
-      } else {
-        commentsList.innerHTML = `<div class="no-comments">
-          <i class="fas fa-info-circle"></i>
-          ${
-            platform
-              ? `No comments available for ${platform}`
-              : "No comments available"
-          }
-        </div>`;
-      }
-      commentsList.style.opacity = "1";
-    }, 300);
-  } catch (error) {
-    console.error("Error fetching comments:", error);
-    commentsList.innerHTML = `
-      <div class="error">
-        <i class="fas fa-exclamation-triangle"></i>
-        <p>Failed to load comments. Please try again later.</p>
-        <p class="error-details">${error.message}</p>
-      </div>
-    `;
   }
 }
 
-// Initial comments load
-function initializeComments() {
-  // Initial fetch for all comments
-  fetchLatestComments();
+let trendBounds = null;
+let trendRequest = 0;
 
-  // Add platform filter buttons
-  addPlatformFilterButtons();
+function localDateTime(date) {
+  const value = new Date(date);
+  const offset = value.getTimezoneOffset() * 60000;
+  return new Date(value.getTime() - offset).toISOString().slice(0, 19);
 }
 
-// Add platform filter buttons
-function addPlatformFilterButtons() {
-  const commentsSection = document.querySelector(".latest-comments-section h3");
-  if (!commentsSection) return;
+function resetTrendControls() {
+  trendBounds = null;
+  document.getElementById("trend-range").value = "all";
+  document.getElementById("custom-range").hidden = true;
+}
 
-  const filterButtons = document.createElement("div");
-  filterButtons.className = "platform-filter-buttons";
-  filterButtons.innerHTML = `
-    <button class="platform-filter-btn all active" data-platform="all">All</button>
-    <button class="platform-filter-btn reddit" data-platform="Reddit">Reddit</button>
-    <button class="platform-filter-btn youtube" data-platform="YouTube">YouTube</button>
-  `;
+function formatTrendTime(value, interval) {
+  const date = new Date(value);
+  return interval === "hour"
+    ? date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric" })
+    : date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
 
-  commentsSection.insertAdjacentElement("afterend", filterButtons);
-
-  // Add event listeners to filter buttons
-  const buttons = filterButtons.querySelectorAll(".platform-filter-btn");
-  buttons.forEach((button) => {
-    button.addEventListener("click", () => {
-      // Remove active class from all buttons
-      buttons.forEach((btn) => btn.classList.remove("active"));
-
-      // Add active class to clicked button
-      button.classList.add("active");
-
-      // Fetch comments for selected platform
-      const platform = button.dataset.platform;
-      fetchLatestComments(platform === "all" ? null : platform);
-    });
+function drawTrendFallback(points, start, end, interval, sentiment) {
+  const host = document.getElementById("trend-fallback");
+  const ns = "http://www.w3.org/2000/svg";
+  function svgElement(tag, attrs, text) {
+    const node = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  const svg = svgElement("svg", { viewBox: "0 0 600 270", role: "img", "aria-label": titleCase(sentiment) + " sentiment over time" });
+  const left = 44, right = 580, top = 15, bottom = 222;
+  const x = time => left + (time - start) / Math.max(1, end - start) * (right - left);
+  const y = value => bottom - value / 100 * (bottom - top);
+  for (const value of [0, 25, 50, 75, 100]) {
+    svg.append(svgElement("line", { x1: left, x2: right, y1: y(value), y2: y(value), stroke: "var(--line)" }),
+      svgElement("text", { x: left - 6, y: y(value) + 4, "text-anchor": "end", fill: "var(--muted)", "font-size": 12 }, value + "%"));
+  }
+  const coords = points.map(point => [x(point.x), y(point.y)]);
+  svg.append(svgElement("polyline", { points: coords.map(pair => pair.join(",")).join(" "), fill: "none",
+    stroke: "#168b90", "stroke-width": 3, "stroke-linejoin": "round" }));
+  points.forEach((point, index) => {
+    const dot = svgElement("circle", { cx: coords[index][0], cy: coords[index][1], r: 4, fill: "#168b90" });
+    dot.append(svgElement("title", {}, formatTrendTime(point.x, interval) + ": " + point.y + "% " + sentiment + " (" + point.count + " comments)"));
+    svg.append(dot);
   });
+  svg.append(svgElement("text", { x: left, y: 249, fill: "var(--muted)", "font-size": 12 }, formatTrendTime(start, interval)),
+    svgElement("text", { x: right, y: 264, "text-anchor": "end", fill: "var(--muted)", "font-size": 12 }, formatTrendTime(end, interval)));
+  host.append(svg);
 }
 
-// Call this when the page loads
-document.addEventListener("DOMContentLoaded", () => {
-  initializeComments();
-});
-
-// Start real-time updates for advanced metrics
-function startRealTimeUpdates() {
-  // Initial update
-  updateAdvancedMetrics();
-
-  // Update every 3 seconds
-  setInterval(updateAdvancedMetrics, 3000);
-}
-
-// Custom Sentiment Tracking
-let keywordChart = null;
-
-function initializeCustomTracking() {
-  const trackButton = document.getElementById("track-button");
-  const keywordInput = document.getElementById("keyword-input");
-  const trackingResults = document.getElementById("tracking-results");
-
-  trackButton.addEventListener("click", async () => {
-    const keyword = keywordInput.value.trim();
-    if (!keyword) {
-      alert("Please enter a keyword to track");
+async function initializeCharts() {
+  const request = ++trendRequest;
+  const platform = document.getElementById("platform").value;
+  const status = document.getElementById("trend-status");
+  const range = document.getElementById("trend-range").value;
+  const interval = document.getElementById("trend-interval").value;
+  const sentiment = document.getElementById("trend-sentiment").value;
+  const params = new URLSearchParams({ platform, interval });
+  if (trendBounds && range !== "all") {
+    const end = new Date(trendBounds.end);
+    if (range === "custom") {
+      const startInput = document.getElementById("trend-start").value;
+      const endInput = document.getElementById("trend-end").value;
+      if (!startInput || !endInput || new Date(startInput) > new Date(endInput)) {
+        status.textContent = "Choose a valid start and end time.";
+        return;
+      }
+      params.set("start", new Date(startInput).toISOString());
+      params.set("end", new Date(endInput).toISOString());
+    } else {
+      const hours = { "24h": 24, "7d": 168, "30d": 720 }[range];
+      params.set("start", new Date(end.getTime() - hours * 3600000).toISOString());
+    }
+  }
+  status.textContent = "Loading trend…";
+  try {
+    const data = await apiRequest("/sentiment-trends?" + params);
+    if (request !== trendRequest || platform !== document.getElementById("platform").value) return;
+    if (trendChart) { trendChart.destroy(); trendChart = null; }
+    const fallback = document.getElementById("trend-fallback");
+    const wrapper = document.querySelector(".chart-wrapper");
+    fallback.replaceChildren();
+    wrapper.hidden = true;
+    if (!data.uploaded_at) {
+      trendBounds = null;
+      status.textContent = "Analyze a URL to see its sentiment timeline.";
       return;
     }
-
-    // Show loading state
-    trackingResults.innerHTML =
-      '<div class="loading">Analyzing sentiment for "' + keyword + '"...</div>';
-
-    try {
-      // Call the backend API to analyze sentiment
-      const response = await fetch("/analyze-sentiment", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ keyword }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to analyze sentiment");
-      }
-
-      const data = await response.json();
-      displaySentimentResults(keyword, data);
-    } catch (error) {
-      trackingResults.innerHTML = `
-        <div class="error">
-          <i class="fas fa-exclamation-circle"></i>
-          Error analyzing sentiment
-          <div class="error-details">${error.message}</div>
-        </div>
-      `;
+    trendBounds = { start: data.uploaded_at, end: data.available_until };
+    const startInput = document.getElementById("trend-start");
+    const endInput = document.getElementById("trend-end");
+    if (range !== "custom") {
+      startInput.value = localDateTime(trendBounds.start);
+      endInput.value = localDateTime(trendBounds.end);
     }
-  });
-}
-
-function displaySentimentResults(keyword, data) {
-  const trackingResults = document.getElementById("tracking-results");
-
-  // Create sentiment analysis HTML
-  const sentimentHTML = `
-    <div class="sentiment-analysis">
-      <h4>Sentiment Analysis for "${keyword}"</h4>
-      
-      <div class="keyword-tags">
-        <div class="keyword-tag">
-          ${keyword}
-          <i class="fas fa-times" onclick="clearTracking()"></i>
-        </div>
-      </div>
-
-      <div class="sentiment-stats">
-        <div class="sentiment-stat positive">
-          <div class="stat-label">Positive</div>
-          <div class="stat-value">${data.positive}%</div>
-        </div>
-        <div class="sentiment-stat negative">
-          <div class="stat-label">Negative</div>
-          <div class="stat-value">${data.negative}%</div>
-        </div>
-        <div class="sentiment-stat neutral">
-          <div class="stat-label">Neutral</div>
-          <div class="stat-value">${data.neutral}%</div>
-        </div>
-      </div>
-
-      <div class="sentiment-chart">
-        <canvas id="sentimentChart"></canvas>
-      </div>
-
-      ${
-        data.comments && data.comments.length > 0
-          ? `
-        <div class="sample-comments">
-          <h5>Sample Comments</h5>
-          <div class="comments-list">
-            ${data.comments
-              .map(
-                (comment) => `
-              <div class="comment-item ${comment.sentiment}">
-                <div class="comment-header">
-                  <span class="platform">${comment.platform}</span>
-                  <span class="sentiment-badge ${comment.sentiment}">
-                    ${comment.sentiment}
-                  </span>
-                </div>
-                <div class="comment-text">${comment.text}</div>
-                <div class="comment-meta">
-                  <span class="author">${comment.author}</span>
-                  <span class="date">${new Date(
-                    comment.date
-                  ).toLocaleDateString()}</span>
-                </div>
-              </div>
-            `
-              )
-              .join("")}
-          </div>
-        </div>
-      `
-          : ""
+    startInput.min = endInput.min = localDateTime(trendBounds.start);
+    startInput.max = endInput.max = localDateTime(trendBounds.end);
+    const start = new Date(data.start).getTime();
+    const end = new Date(data.end).getTime();
+    const points = data.buckets.map(bucket => ({
+      x: Math.max(start, new Date(bucket.time).getTime()), y: bucket[sentiment], count: bucket.count
+    }));
+    const sample = data.comments_analyzed + " analyzed";
+    status.textContent = points.length
+      ? titleCase(sentiment) + " share by " + data.interval + " · " + sample + " of " + data.comments_seen + " comments"
+      : "No analyzed comments in this time range.";
+    if (!points.length) return;
+    if (typeof Chart === "undefined") {
+      drawTrendFallback(points, start, end, data.interval, sentiment);
+      return;
+    }
+    wrapper.hidden = false;
+    trendChart = new Chart(document.getElementById("redditChart"), {
+      type: "line",
+      data: { datasets: [{ label: titleCase(sentiment) + " sentiment", data: points, borderColor: "#168b90",
+        backgroundColor: "#168b90", tension: 0.15, pointRadius: 4, pointHoverRadius: 6 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, parsing: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: {
+          title: items => items.length ? formatTrendTime(items[0].raw.x, data.interval) : "",
+          label: item => item.raw.y + "% " + sentiment + " · " + item.raw.count + " comments"
+        } } },
+        scales: {
+          x: { type: "linear", min: start, max: Math.max(start + 1000, end),
+            ticks: { maxTicksLimit: 5, callback: value => formatTrendTime(value, data.interval) } },
+          y: { min: 0, max: 100, ticks: { callback: value => value + "%" } }
+        }
       }
-    </div>
-  `;
-
-  trackingResults.innerHTML = sentimentHTML;
-
-  // Create pie chart
-  const ctx = document.getElementById("sentimentChart").getContext("2d");
-
-  // Destroy existing chart if it exists
-  if (keywordChart) {
-    keywordChart.destroy();
-  }
-
-  keywordChart = new Chart(ctx, {
-    type: "pie",
-    data: {
-      labels: ["Positive", "Negative", "Neutral"],
-      datasets: [
-        {
-          data: [data.positive, data.negative, data.neutral],
-          backgroundColor: [
-            "rgba(34, 197, 94, 0.8)", // Green for positive
-            "rgba(239, 68, 68, 0.8)", // Red for negative
-            "rgba(148, 163, 184, 0.8)", // Gray for neutral
-          ],
-          borderColor: [
-            "rgba(34, 197, 94, 1)",
-            "rgba(239, 68, 68, 1)",
-            "rgba(148, 163, 184, 1)",
-          ],
-          borderWidth: 1,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          position: "bottom",
-          labels: {
-            padding: 20,
-            font: {
-              size: 14,
-            },
-          },
-        },
-        tooltip: {
-          callbacks: {
-            label: function (context) {
-              return `${context.label}: ${context.raw}%`;
-            },
-          },
-        },
-      },
-    },
-  });
-}
-
-function clearTracking() {
-  const trackingResults = document.getElementById("tracking-results");
-  const keywordInput = document.getElementById("keyword-input");
-
-  // Clear input and results
-  keywordInput.value = "";
-  trackingResults.innerHTML = `
-    <div class="placeholder-message">
-      Enter a keyword to start tracking sentiment
-    </div>
-  `;
-
-  // Destroy chart if it exists
-  if (keywordChart) {
-    keywordChart.destroy();
-    keywordChart = null;
+    });
+  } catch (error) {
+    if (request !== trendRequest) return;
+    if (trendChart) { trendChart.destroy(); trendChart = null; }
+    document.getElementById("trend-fallback").replaceChildren();
+    document.querySelector(".chart-wrapper").hidden = true;
+    status.textContent = "Could not load trend. " + error.message;
   }
 }
 
-// Initialize custom tracking when the page loads
-document.addEventListener("DOMContentLoaded", () => {
-  initializeCustomTracking();
-});
-
-// Helper function to show loading state
-function showLoading() {
-  const button = document.querySelector(".fetch-button");
-  if (button) {
-    button.disabled = true;
-    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analyzing...';
+function renderAnalysis(data) {
+  const results = document.getElementById("results");
+  results.replaceChildren();
+  const card = element("div", "analysis-result");
+  card.append(element("h3", "", "Analysis Results"));
+  card.append(element("p", "", data.comments_analyzed + " comments analyzed"));
+  const stats = element("div", "result-details");
+  for (const [name, value] of Object.entries(data.sentiment_stats)) {
+    stats.append(element("div", "result-detail", titleCase(name) + ": " + value + "%"));
   }
+  card.append(stats);
+  const filters = element("div", "emotion-buttons");
+  const comments = element("div", "comments-list");
+  const heading = element("h4", "", "Sample comments");
+  function showComments(items) {
+    comments.replaceChildren();
+    if (!items.length) comments.append(element("p", "", "No matching comments."));
+    for (const item of items) {
+      const comment = element("div", "comment-item");
+      comment.append(element("p", "", item.text));
+      comment.append(element("small", "", [item.sentiment.label, item.emotion.label].map(titleCase).join(" · ")));
+      comments.append(comment);
+    }
+  }
+  function setActive(button) {
+    filters.querySelectorAll("button").forEach(b => b.classList.toggle("active", b === button));
+  }
+  const all = element("button", "emotion-filter-btn active", "All");
+  all.type = "button";
+  all.onclick = () => { setActive(all); heading.textContent = "Sample comments"; showComments(data.sample_comments); };
+  filters.append(all);
+  for (const [name, value] of Object.entries(data.emotion_stats)) {
+    const button = element("button", "emotion-filter-btn", titleCase(name) + " " + value + "%");
+    button.type = "button";
+    button.onclick = async () => {
+      setActive(button);
+      comments.replaceChildren(element("p", "", "Loading comments…"));
+      try {
+        const filtered = await apiRequest("/filter-comments", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ keyword: name, filter_type: "emotion", analysis_id: data.analysis_id })
+        });
+        if (button.classList.contains("active")) {
+          heading.textContent = titleCase(name) + " comments (" + filtered.count + ")";
+          showComments(filtered.comments);
+        }
+      } catch (error) {
+        if (button.classList.contains("active")) comments.replaceChildren(element("p", "error", error.message));
+      }
+    };
+    filters.append(button);
+  }
+  card.append(element("h4", "", "Filter by emotion"), filters, heading, comments);
+  results.append(card);
+  showComments(data.sample_comments);
 }
 
-// Helper function to hide loading state
-function hideLoading() {
-  const button = document.querySelector(".fetch-button");
-  if (button) {
+async function analyzeComments() {
+  if (requestInProgress) return;
+  const platform = document.getElementById("platform").value;
+  const input = document.getElementById("input").value.trim();
+  const results = document.getElementById("results");
+  if (!input) {
+    results.replaceChildren(element("p", "error", "Enter a video or post URL."));
+    return;
+  }
+  requestInProgress = true;
+  viewVersion++;
+  const button = document.querySelector(".analyze-button");
+  button.disabled = true;
+  const mode = document.getElementById("analysis-mode").value;
+  results.replaceChildren(element("p", "loading", mode === "all"
+    ? "Fetching and analyzing all available comments. This may take a long time…"
+    : "Fetching and analyzing a random sample…"));
+  try {
+    const data = await apiRequest("/analyze", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ platform, input, mode })
+    });
+    if (platform === document.getElementById("platform").value) {
+      viewVersion++;
+      renderAnalysis(data);
+      renderEmotions(data.emotion_stats);
+      resetTrendControls();
+    }
+    await Promise.all([initializeCharts(), fetchLatestComments()]);
+  } catch (error) {
+    results.replaceChildren(element("p", "error", error.message));
+  } finally {
+    requestInProgress = false;
     button.disabled = false;
-    button.innerHTML = '<i class="fas fa-search"></i> Analyze';
   }
 }
 
-// Helper function to show error message
-function showError(message) {
-  const errorDiv = document.querySelector(".error-message");
-  if (errorDiv) {
-    errorDiv.textContent = message;
-    errorDiv.style.display = "block";
-    setTimeout(() => {
-      errorDiv.style.display = "none";
-    }, 5000);
-  } else {
-    alert(message);
+async function fetchLatestComments() {
+  const list = document.querySelector(".latest-comments-section .comments-list");
+  const platform = document.getElementById("platform").value;
+  try {
+    const data = await apiRequest("/top-comments?platform=" + encodeURIComponent(platform));
+    if (platform !== document.getElementById("platform").value) return;
+    list.replaceChildren();
+    if (!data.comments.length) list.append(element("p", "", "No analyzed comments for this platform yet."));
+    for (const item of data.comments) {
+      const comment = element("div", "comment-item");
+      comment.append(element("p", "", item.content), element("small", "", titleCase(item.sentiment)));
+      list.append(comment);
+    }
+  } catch (error) {
+    list.replaceChildren(element("p", "error", error.message));
   }
 }
 
-// Helper function to update UI with response data
-function updateUI(data) {
-  // Update platform stats
-  updatePlatformStats(data);
-
-  // Update sentiment chart
-  updateSentimentChart(data.sentiment);
-
-  // Update emotion breakdown
-  updateEmotionBreakdown(data.emotions);
-
-  // Update advanced metrics
-  updateAdvancedMetrics(data.metrics);
-
-  // Add to recent searches
-  addToRecentSearches(data.url);
+async function loadPlatformAnalysis() {
+  const version = ++viewVersion;
+  const platform = document.getElementById("platform").value;
+  document.getElementById("results").replaceChildren();
+  renderEmotions();
+  try {
+    const data = await apiRequest("/latest-analysis?platform=" + encodeURIComponent(platform));
+    if (version !== viewVersion) return;
+    if (data.analysis) {
+      renderAnalysis(data.analysis);
+      renderEmotions(data.analysis.emotion_stats);
+    }
+  } catch (error) {
+    if (version === viewVersion) {
+      document.getElementById("results").replaceChildren(element("p", "error", error.message));
+    }
+  }
 }
+
+function updateChartTheme() {
+  if (typeof Chart === "undefined") return;
+  const dark = document.documentElement.classList.contains("dark");
+  Chart.defaults.color = dark ? "#b0c2cb" : "#506570";
+  Chart.defaults.borderColor = dark ? "#344952" : "#d8e2e5";
+  if (trendChart) trendChart.update();
+  if (emotionChart) emotionChart.update();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  updateChartTheme();
+  document.getElementById("platform").addEventListener("change", () => {
+    resetTrendControls();
+    loadPlatformAnalysis();
+    initializeCharts();
+    fetchLatestComments();
+  });
+  document.getElementById("analysis-mode").addEventListener("change", event => {
+    document.getElementById("mode-hint").textContent = event.target.value === "all"
+      ? "All mode analyzes every comment returned by the platform. This may take a long time and consume API quota. YouTube excludes replies."
+      : "Random mode samples up to 200 comments across the available timeline. YouTube includes top-level comments only.";
+  });
+  document.getElementById("trend-range").addEventListener("change", event => {
+    const custom = event.target.value === "custom";
+    document.getElementById("custom-range").hidden = !custom;
+    if (!custom) initializeCharts();
+  });
+  document.getElementById("trend-sentiment").addEventListener("change", () => initializeCharts());
+  document.getElementById("trend-interval").addEventListener("change", () => initializeCharts());
+  document.getElementById("trend-controls").addEventListener("submit", event => {
+    event.preventDefault();
+    initializeCharts();
+  });
+  document.getElementById("analysis-form").addEventListener("submit", event => {
+    event.preventDefault();
+    analyzeComments();
+  });
+  loadPlatformAnalysis();
+  initializeCharts();
+  fetchLatestComments();
+});

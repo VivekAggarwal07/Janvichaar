@@ -1,306 +1,57 @@
 <!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>JanVichar - Pricing</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="style.css" />
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
-    />
-  </head>
-  <body>
-    <ul>
-      <li class="project-title">
-        JanVichar
-        <div class="theme-switch">
-          <button id="theme-toggle" class="theme-toggle" aria-label="dark">
-            <svg
-              class="sun-icon"
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <circle cx="12" cy="12" r="5"></circle>
-              <line x1="12" y1="1" x2="12" y2="3"></line>
-              <line x1="12" y1="21" x2="12" y2="23"></line>
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-              <line x1="1" y1="12" x2="3" y2="12"></line>
-              <line x1="21" y1="12" x2="23" y2="12"></line>
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-            </svg>
-            <svg
-              class="moon-icon"
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-            </svg>
-          </button>
-        </div>
-      </li>
-      <li>
-        <a href="index.html"
-          ><i class="fas fa-chart-bar"></i> Sentiment Analysis</a
-        >
-      </li>
-      <li>
-        <a href="index.html#emotions"
-          ><i class="fas fa-heart"></i>Emotion Breakdown</a
-        >
-      </li>
-      </li>
-      <li>
-        <a href="pricing.html" class="active"
-          ><i class="fas fa-tags"></i> Pricing</a
-        >
-      </li>
-      <li class="auth-buttons">
-        <a href="login.html" class="login-btn"
-          ><i class="fas fa-sign-in-alt"></i> Login</a
-        >
-        <a href="signup.html" class="signup-btn"
-          ><i class="fas fa-user-plus"></i> Sign Up</a
-        >
-      </li>
-      <li class="settings">
-        <a href="profile.html"><i class="fas fa-cog"></i> Settings</a>
-      </li>
-    </ul>
-
-    <main class="content">
-      <div class="pricing-page-container">
-        <div class="pricing-header-section">
-          <h2>Simple, Transparent Pricing</h2>
-          <p>No hidden fees. Cancel anytime.</p>
-
-          <div class="pricing-toggle">
-            <span>Monthly</span>
-            <label class="switch">
-              <input type="checkbox" id="billing-toggle" />
-              <span class="slider round"></span>
-            </label>
-            <span>Annual <span class="discount-badge">Save 20%</span></span>
-          </div>
-        </div>
-
-        <div class="pricing-grid">
-          <!-- Free Tier -->
-          <div class="pricing-card free">
-            <div class="pricing-header">
-              <h4>🆓 Free Tier</h4>
-              <div class="price">Free</div>
-              <p class="price-description">To Build Traction</p>
-            </div>
-            <div class="pricing-features">
-              <ul>
-                <li><i class="fas fa-check"></i> 1 Social Media Platform</li>
-                <li><i class="fas fa-check"></i> 2 Keywords/Topics</li>
-                <li><i class="fas fa-check"></i> Weekly Sentiment Trends</li>
-                <li><i class="fas fa-check"></i> Basic Visualization</li>
-              </ul>
-            </div>
-            <div class="pricing-action">
-              <button class="pricing-button">Get Started</button>
-            </div>
-          </div>
-
-          <!-- Starter Plan -->
-          <div class="pricing-card starter">
-            <div class="pricing-header">
-              <h4>1️⃣ Starter Plan</h4>
-              <div class="price monthly-price">₹799<span>/month</span></div>
-              <div class="price annual-price hidden">
-                ₹639<span>/month</span>
-              </div>
-            </div>
-            <div class="pricing-features">
-              <ul>
-                <li>
-                  <i class="fas fa-check"></i> 3 Platforms: Twitter, Reddit,
-                  YouTube
-                </li>
-                <li><i class="fas fa-check"></i> 10 Keywords/Topics</li>
-                <li><i class="fas fa-check"></i> Daily Graphs + CSV Export</li>
-                <li><i class="fas fa-check"></i> Email Alerts</li>
-              </ul>
-            </div>
-            <div class="pricing-action">
-              <button class="pricing-button">Subscribe Now</button>
-            </div>
-          </div>
-
-          <!-- Pro Plan -->
-          <div class="pricing-card pro featured">
-            <div class="popular-badge">Most Popular</div>
-            <div class="pricing-header">
-              <h4>2️⃣ Pro Plan</h4>
-              <div class="price monthly-price">₹2499<span>/month</span></div>
-              <div class="price annual-price hidden">
-                ₹1999<span>/month</span>
-              </div>
-            </div>
-            <div class="pricing-features">
-              <ul>
-                <li><i class="fas fa-check"></i> Everything in Starter +</li>
-                <li><i class="fas fa-check"></i> Real-time Dashboard</li>
-                <li><i class="fas fa-check"></i> Competitor Comparison</li>
-                <li>
-                  <i class="fas fa-check"></i> 3 Users + Custom Time Filters
-                </li>
-                <li><i class="fas fa-check"></i> Priority Support</li>
-              </ul>
-            </div>
-            <div class="pricing-action">
-              <button class="pricing-button">Subscribe Now</button>
-            </div>
-          </div>
-
-          <!-- Enterprise Plan -->
-          <div class="pricing-card enterprise">
-            <div class="pricing-header">
-              <h4>3️⃣ Enterprise Plan</h4>
-              <div class="price">Custom Pricing</div>
-              <p class="price-description">Contact us for details</p>
-            </div>
-            <div class="pricing-features">
-              <ul>
-                <li>
-                  <i class="fas fa-check"></i> Unlimited Keywords & Platforms
-                </li>
-                <li><i class="fas fa-check"></i> AI-Powered Summaries</li>
-                <li><i class="fas fa-check"></i> White-label Dashboard</li>
-                <li><i class="fas fa-check"></i> API Access & Team Roles</li>
-                <li><i class="fas fa-check"></i> Dedicated Success Manager</li>
-              </ul>
-            </div>
-            <div class="pricing-action">
-              <button class="pricing-button">Contact Sales</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="pricing-faq">
-          <h2>Frequently Asked Questions</h2>
-
-          <div class="faq-item">
-            <div class="faq-question">
-              <h3>Can I change my plan later?</h3>
-              <i class="fas fa-chevron-down"></i>
-            </div>
-            <div class="faq-answer">
-              <p>
-                Yes, you can upgrade or downgrade your plan at any time. Changes
-                will be reflected in your next billing cycle.
-              </p>
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <div class="faq-question">
-              <h3>Do you offer refunds?</h3>
-              <i class="fas fa-chevron-down"></i>
-            </div>
-            <div class="faq-answer">
-              <p>
-                We offer a 14-day money-back guarantee for all paid plans. If
-                you're not satisfied, contact our support team for a full
-                refund.
-              </p>
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <div class="faq-question">
-              <h3>What payment methods do you accept?</h3>
-              <i class="fas fa-chevron-down"></i>
-            </div>
-            <div class="faq-answer">
-              <p>
-                We accept all major credit cards, PayPal, and bank transfers for
-                annual plans.
-              </p>
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <div class="faq-question">
-              <h3>Is there a contract or commitment?</h3>
-              <i class="fas fa-chevron-down"></i>
-            </div>
-            <div class="faq-answer">
-              <p>
-                No long-term contracts required. You can cancel your
-                subscription at any time.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div class="pricing-cta">
-          <h2>Still have questions?</h2>
-          <p>
-            Our team is here to help you find the right plan for your needs.
-          </p>
-          <button class="contact-button">Contact Us</button>
-        </div>
-      </div>
-    </main>
-
-    <script src="script.js"></script>
-    <script src="navigation.js"></script>
-    <script>
-      // Toggle between monthly and annual pricing
-      document
-        .getElementById("billing-toggle")
-        .addEventListener("change", function () {
-          const monthlyPrices = document.querySelectorAll(".monthly-price");
-          const annualPrices = document.querySelectorAll(".annual-price");
-
-          if (this.checked) {
-            monthlyPrices.forEach((price) => price.classList.add("hidden"));
-            annualPrices.forEach((price) => price.classList.remove("hidden"));
-          } else {
-            monthlyPrices.forEach((price) => price.classList.remove("hidden"));
-            annualPrices.forEach((price) => price.classList.add("hidden"));
-          }
-        });
-
-      // FAQ accordion
-      document.querySelectorAll(".faq-question").forEach((question) => {
-        question.addEventListener("click", () => {
-          const answer = question.nextElementSibling;
-          const icon = question.querySelector("i");
-
-          answer.style.maxHeight = answer.style.maxHeight
-            ? null
-            : answer.scrollHeight + "px";
-          icon.classList.toggle("fa-chevron-up");
-          icon.classList.toggle("fa-chevron-down");
-        });
-      });
-    </script>
-  </body>
-</html>
+<html lang="en"><head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pricing | JanVichar</title>
+<link rel="stylesheet" href="/dashboard.css" /><link rel="stylesheet" href="/pages.css" />
+<script src="/site.js" defer></script><script src="/pricing.js" defer></script>
+</head><body><header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/" aria-label="JanVichar home">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M7 21V15M13 24V9M19 21V12M25 18V7" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></span>
+      <span>JanVichar</span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="/" data-nav="dashboard">Dashboard</a>
+      <a href="/#sentiment" data-nav="sentiment">Sentiment</a>
+      <a href="/#top-comments" data-nav="comments">Top Comments</a>
+      <a href="/#emotions" data-nav="emotions">Emotions</a>
+      <a href="/pricing.html" data-nav="pricing">Pricing</a>
+    </nav>
+    <div class="header-actions">
+      <a class="account-link" href="/login.html" data-guest>Log in</a>
+      <a class="signup-link" href="/signup.html" data-guest>Sign up</a>
+      <a class="signup-link" href="/profile.html" data-user hidden>Account</a>
+      <button class="account-link plain-button" type="button" data-logout hidden>Log out</button>
+      <button id="theme-toggle" class="theme-button" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 14.4A8.4 8.4 0 0 1 9.6 4a8.5 8.5 0 1 0 10.4 10.4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+</header><main class="dashboard pricing-page">
+  <section class="intro"><div class="eyebrow"><span class="eyebrow-dot"></span> Plans</div>
+    <h1>Pricing</h1><p>Compare plans and save your preferred option to your account.</p></section>
+  <div class="billing-control" role="group" aria-label="Billing period">
+    <button type="button" data-period="monthly" class="selected" aria-pressed="true">Monthly</button>
+    <button type="button" data-period="annual" aria-pressed="false">Annual</button>
+  </div>
+  <div class="pricing-grid">
+    <article class="panel plan-card"><div class="section-kicker">Free</div><h2>Free</h2>
+      <div class="plan-price">₹0 <small>/ month</small></div><p>For exploring the dashboard.</p>
+      <ul><li>YouTube and Reddit analysis</li><li>Sentiment and emotion breakdowns</li><li>Adjustable trend views</li></ul>
+      <button class="plan-button" data-plan="free">Choose Free</button></article>
+    <article class="panel plan-card"><div class="section-kicker">Starter</div><h2>Starter</h2>
+      <div class="plan-price"><span data-monthly="799" data-annual="639">₹799</span> <small>/ month</small></div>
+      <p>For growing teams.</p><ul><li>Planned exports</li><li>Planned email alerts</li><li>Expanded reporting</li></ul>
+      <button class="plan-button" data-plan="starter">Choose Starter</button></article>
+    <article class="panel plan-card featured-plan"><div class="section-kicker">Pro</div><h2>Pro</h2>
+      <div class="plan-price"><span data-monthly="2499" data-annual="1999">₹2,499</span> <small>/ month</small></div>
+      <p>For collaborative analysis.</p><ul><li>Planned team workspaces</li><li>Planned comparisons</li><li>Priority support</li></ul>
+      <button class="plan-button" data-plan="pro">Choose Pro</button></article>
+    <article class="panel plan-card"><div class="section-kicker">Enterprise</div><h2>Enterprise</h2>
+      <div class="plan-price">Custom</div><p>For larger organizations.</p>
+      <ul><li>Planned API access</li><li>Planned team roles</li><li>Custom reporting</li></ul>
+      <button class="plan-button" data-plan="enterprise">Express interest</button></article>
+  </div>
+  <p id="plan-message" class="form-message" role="status"></p>
+  <p class="field-hint">Annual prices are monthly equivalents. Plan selection records a preference only. Billing and paid features are not enabled.</p>
+</main></body></html>

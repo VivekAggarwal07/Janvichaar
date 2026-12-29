@@ -1,34 +1,32 @@
-# fetch_reddit.py
-import praw
-import random  # Add this import
-from prawcore import PrawcoreException
 import os
+import random
+from datetime import datetime, timezone
+from urllib.parse import urlparse
+
+import praw
 from dotenv import load_dotenv
 
 load_dotenv()
 
-reddit = praw.Reddit(
-    client_id=os.getenv("REDDIT_CLIENT_ID"),
-    client_secret=os.getenv("REDDIT_SECRET"),
-    user_agent=os.getenv("REDDIT_USER_AGENT")
-)
+def get_reddit_post_data(post_url, max_comments=200):
+    host = (urlparse(post_url).hostname or "").lower()
+    if host not in ("reddit.com", "www.reddit.com", "old.reddit.com", "m.reddit.com", "redd.it"):
+        raise ValueError("Enter a valid Reddit post URL")
+    reddit = praw.Reddit(
+        client_id=os.getenv("REDDIT_CLIENT_ID"),
+        client_secret=os.getenv("REDDIT_SECRET") or os.getenv("REDDIT_CLIENT_SECRET"),
+        user_agent=os.getenv("REDDIT_USER_AGENT")
+    )
+    submission = reddit.submission(url=post_url)
+    submission.comments.replace_more(limit=None)
+    comments = []
+    for comment in submission.comments.list():
+        if getattr(comment, "body", "").strip() and comment.body not in ("[deleted]", "[removed]"):
+            comments.append({"text": comment.body, "published_at": datetime.fromtimestamp(
+                comment.created_utc, timezone.utc).isoformat()})
+    random.shuffle(comments)
+    return {"uploaded_at": datetime.fromtimestamp(submission.created_utc, timezone.utc).isoformat(),
+            "comments": comments[:max_comments], "comments_seen": len(comments)}
+
 def get_reddit_comments(post_url, max_comments=200):
-    try:
-        submission = reddit.submission(url=post_url)
-        submission.comments.replace_more(limit=0)  # Avoid nested comments
-        
-        # Collect all valid comments
-        all_comments = [comment.body for comment in submission.comments.list() if comment.body]
-        
-        # Shuffle comments to randomize
-        random.shuffle(all_comments)
-        
-        # Return up to 200 comments (or all if fewer exist)
-        return all_comments[:max_comments]
-    
-    except PrawcoreException as e:
-        print(f"Reddit API Error: {str(e)}")
-        return []
-    except Exception as e:
-        print(f"Unexpected Error: {str(e)}")
-        return []
+    return [item["text"] for item in get_reddit_post_data(post_url, max_comments)["comments"]]
