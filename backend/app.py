@@ -22,7 +22,7 @@ def authenticated_write(request: Request, user=Depends(current_user)):
 class AnalyzeRequest(BaseModel):
     platform: str
     input: str
-    mode: Literal["random", "all"] = "random"
+    mode: Literal["top"] = "top"
 
 class FilterRequest(BaseModel):
     keyword: str
@@ -62,10 +62,10 @@ def analyze(request: AnalyzeRequest, user=Depends(authenticated_write)):
     try:
         if platform == "youtube":
             from .fetch_youtube import get_youtube_video_data
-            source = get_youtube_video_data(url, max_comments=None if request.mode == "all" else 200)
+            source = get_youtube_video_data(url, max_comments=200)
         else:
             from .fetch_reddit import get_reddit_post_data
-            source = get_reddit_post_data(url, max_comments=None if request.mode == "all" else 200)
+            source = get_reddit_post_data(url, max_comments=200)
         records = source["comments"]
         comments = [record["text"] for record in records]
         if not comments:

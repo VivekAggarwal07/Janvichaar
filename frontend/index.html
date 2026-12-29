@@ -61,19 +61,12 @@
             <label for="input">Video or post URL</label>
             <input id="input" class="url-input" type="url" placeholder="https://www.youtube.com/watch?v=..." required />
           </div>
-          <div class="field mode-field">
-            <label for="analysis-mode">Comment selection</label>
-            <select id="analysis-mode">
-              <option value="random">Random sample (up to 200)</option>
-              <option value="all">All available comments</option>
-            </select>
-          </div>
           <button class="analyze-button" type="submit">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m16 16 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
             Analyze
           </button>
         </form>
-        <p id="mode-hint" class="field-hint">Random mode samples up to 200 comments across the available timeline. YouTube includes top-level comments only.</p>
+        <p class="field-hint">Analyzes up to 200 top-ranked comments. YouTube replies are excluded.</p>
       </section>
 
       <div class="visual-grid">

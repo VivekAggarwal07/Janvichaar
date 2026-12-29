@@ -68,7 +68,7 @@ Configure the following values in a `.env` file in the project directory before 
 
 The first analysis downloads the sentiment and emotion models from Hugging Face and can take some time. An internet connection is needed for the model downloads and social platform APIs. Select a platform and enter a YouTube video URL or Reddit post URL. The dashboard shows analyzed comments, the emotion breakdown, and a sentiment trend from the video's publication time to the analysis time. Choose a time range, grouping interval, and sentiment category in the trend controls. Custom times use your local timezone. Grouping boundaries use UTC.
 
-Choose Random sample to analyze up to 200 comments sampled across the available timeline, or All available comments to analyze every comment returned by the platform. YouTube includes top-level comments only. Reddit includes available replies. Trend points reflect the comments analyzed. Empty periods have no observations. Paging through large videos can take time and consume YouTube API quota. History is stored in memory and resets when the server restarts.
+The dashboard analyzes up to 200 top-ranked comments. YouTube requests comments in relevance order and excludes replies. Reddit uses the available top-sorted comment tree and skips additional expansion. Trends reflect only the analyzed comments. History is stored in memory and resets when the server restarts.
 
 ### Accounts and pricing
 

@@ -339,7 +339,7 @@ h2 { font-size: clamp(20px, 1.8vw, 25px); letter-spacing: -.035em; line-height: 
 }
 
 @media (min-width: 901px) {
-  .analysis-form { grid-template-columns: minmax(115px, 150px) minmax(0, 1fr) minmax(175px, 225px) auto; }
+  .analysis-form { grid-template-columns: minmax(115px, 180px) minmax(0, 1fr) auto; }
 }
 @media (min-width: 621px) and (max-width: 900px) {
   .analysis-form { grid-template-columns: minmax(130px, 1fr) minmax(0, 2fr); }

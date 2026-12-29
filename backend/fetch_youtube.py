@@ -1,6 +1,5 @@
 from urllib.parse import parse_qs, urlparse
 import os
-import random
 
 from dotenv import load_dotenv
 from googleapiclient.discovery import build
@@ -36,34 +35,24 @@ def get_youtube_video_data(video_url, max_comments=200):
     if not videos:
         raise ValueError("Video not found or unavailable")
     uploaded_at = videos[0]["snippet"]["publishedAt"]
-    # Reservoir sampling gives comments throughout the available timeline a chance
-    # of being analyzed without running the models on every comment.
+    # Fetch only the requested top-ranked comments and stop at the cap.
+    limit = max(0, min(max_comments if max_comments is not None else 200, 200))
     comments = []
-    seen = 0
     token = None
-    while True:
+    while len(comments) < limit:
         response = youtube.commentThreads().list(
-            part="snippet", videoId=video_id, maxResults=100,
-            textFormat="plainText", order="time", pageToken=token
+            part="snippet", videoId=video_id, maxResults=min(100, limit - len(comments)),
+            textFormat="plainText", order="relevance", pageToken=token
         ).execute()
         for item in response.get("items", []):
             snippet = item["snippet"]["topLevelComment"]["snippet"]
             text = snippet.get("textDisplay", "").strip()
-            if not text or not snippet.get("publishedAt"):
-                continue
-            record = {"text": text, "published_at": snippet["publishedAt"]}
-            seen += 1
-            if max_comments is None or len(comments) < max_comments:
-                comments.append(record)
-            elif max_comments > 0:
-                index = random.randrange(seen)
-                if index < max_comments:
-                    comments[index] = record
+            if text and snippet.get("publishedAt"):
+                comments.append({"text": text, "published_at": snippet["publishedAt"]})
         token = response.get("nextPageToken")
         if not token:
             break
-    random.shuffle(comments)
-    return {"uploaded_at": uploaded_at, "comments": comments, "comments_seen": seen}
+    return {"uploaded_at": uploaded_at, "comments": comments[:limit], "comments_seen": len(comments)}
 
 def get_youtube_comments(video_url, max_comments=200):
     return [item["text"] for item in get_youtube_video_data(video_url, max_comments)["comments"]]

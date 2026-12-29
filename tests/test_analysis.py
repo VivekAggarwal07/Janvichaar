@@ -69,18 +69,16 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(self.client.post("/filter-comments", json={
             "keyword": "anger", "filter_type": "emotion", "analysis_id": data["analysis_id"]}).status_code, 404)
 
-    def test_all_mode_requests_unlimited_comments(self):
+    def test_top_mode_caps_comments(self):
         import sys
         from unittest.mock import Mock
         fetch = sys.modules["backend.fetch_youtube"]
         fetch.get_youtube_video_data = Mock(wraps=fetch.get_youtube_video_data)
         response = self.client.post("/analyze", json={
-            "platform": "youtube", "input": "https://youtube.com/watch?v=test", "mode": "all"})
+            "platform": "youtube", "input": "https://youtube.com/watch?v=test", "mode": "top"})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["mode"], "all")
-        fetch.get_youtube_video_data.assert_called_once_with("https://youtube.com/watch?v=test", max_comments=None)
-        self.assertEqual(self.client.post("/analyze", json={
-            "platform": "youtube", "input": "x", "mode": "invalid"}).status_code, 422)
+        self.assertEqual(response.json()["mode"], "top")
+        fetch.get_youtube_video_data.assert_called_once_with("https://youtube.com/watch?v=test", max_comments=200)
 
     def test_routes_and_errors(self):
         self.assertEqual(self.client.get("/").status_code, 200)

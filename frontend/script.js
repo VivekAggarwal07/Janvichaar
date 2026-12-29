@@ -278,14 +278,11 @@ async function analyzeComments() {
   viewVersion++;
   const button = document.querySelector(".analyze-button");
   button.disabled = true;
-  const mode = document.getElementById("analysis-mode").value;
-  results.replaceChildren(element("p", "loading", mode === "all"
-    ? "Fetching and analyzing all available comments. This may take a long time…"
-    : "Fetching and analyzing a random sample…"));
+  results.replaceChildren(element("p", "loading", "Fetching and analyzing up to 200 comments…"));
   try {
     const data = await apiRequest("/analyze", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ platform, input, mode })
+      body: JSON.stringify({ platform, input, mode: "top" })
     });
     if (platform === document.getElementById("platform").value) {
       viewVersion++;
@@ -355,11 +352,6 @@ document.addEventListener("DOMContentLoaded", () => {
     loadPlatformAnalysis();
     initializeCharts();
     fetchLatestComments();
-  });
-  document.getElementById("analysis-mode").addEventListener("change", event => {
-    document.getElementById("mode-hint").textContent = event.target.value === "all"
-      ? "All mode analyzes every comment returned by the platform. This may take a long time and consume API quota. YouTube excludes replies."
-      : "Random mode samples up to 200 comments across the available timeline. YouTube includes top-level comments only.";
   });
   document.getElementById("trend-range").addEventListener("change", event => {
     const custom = event.target.value === "custom";
